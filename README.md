@@ -55,6 +55,6 @@ Noto Sans SC (Chinese, loaded only when needed). All from Google Fonts.
 
 ## Before going live
 
-- `og:image` is relative (`assets/og.png`); make it an absolute URL once the domain is set.
+- Live at https://dropletlabs-xyz.github.io/droplet-vertex/ (GitHub Pages, branch `main`). `og:image` points there; change it if the site moves to its own domain.
 - Contact email comes from `VX_CONTENT.site.email` (currently support@dropletlabs.xyz).
 - Animations deliberately ignore `prefers-reduced-motion` (same choice as the Droplet Labs site).
