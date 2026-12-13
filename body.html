@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Any body · Droplet Vertex</title>
+<meta name="description" content="First-person human action data for robot learning: stereo video, 3D hand and head motion, task and outcome, with provenance you can verify. A Droplet Labs company.">
+<meta name="theme-color" content="#050505">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,200..900&family=Mona+Sans:wdth,wght@75..125,200..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Doto:wght@500..900&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="body">
+
+<header class="nav" id="nav"></header>
+
+<main>
+
+<section class="phead" id="top"><div class="wrap" id="pheadIn"></div></section>
+
+<!-- ============ 01 RETARGETING ============ -->
+<section class="sec" id="retarget">
+  <div class="wrap grid">
+    <div class="col-text">
+      <div class="shead"><span class="idx">01</span><span class="lab mono" data-t="body.label"></span></div>
+      <h2 class="h2 disp" data-th="body.title"></h2>
+      <p class="body" data-t="body.body"></p>
+      <ul class="modes" id="bodyModes" role="tablist"></ul>
+    </div>
+    <figure class="fig col-fig">
+      <div class="panel tall"><canvas id="bodyCanvas"></canvas><span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+        <div class="body-read mono" id="bodyRead"></div>
+      </div>
+      <figcaption class="mono" data-t="body.fig"></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ 02 RAW STAYS ============ -->
+<section class="sec" id="raw">
+  <div class="wrap">
+    <div class="split-head">
+      <div>
+        <div class="shead"><span class="idx">02</span><span class="lab mono" data-t="body.rawLabel"></span></div>
+        <h2 class="h2 disp" data-th="body.rawTitle"></h2>
+      </div>
+      <p class="raw"><span class="raw-i" aria-hidden="true"></span><span data-t="body.raw"></span></p>
+    </div>
+  </div>
+</section>
+
+<nav class="next" id="next" aria-label="Next page"></nav>
+
+</main>
+
+<footer class="foot" id="foot"></footer>
+
+<script src="content.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/main.js"></script>
+<script src="js/body.js"></script>
+<script src="js/drop.js"></script>
+</body>
+</html>

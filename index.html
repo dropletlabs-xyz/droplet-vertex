@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Droplet Vertex · Data infrastructure for the humanoid buildout</title>
+<meta name="description" content="First-person human action data for robot learning: stereo video, 3D hand and head motion, task and outcome, with provenance you can verify. A Droplet Labs company.">
+<meta name="theme-color" content="#050505">
+<meta property="og:title" content="Droplet Vertex">
+<meta property="og:description" content="Data infrastructure for the humanoid buildout. A Droplet Labs company.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,200..900&family=Mona+Sans:wdth,wght@75..125,200..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Doto:wght@500..900&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="home">
+
+<header class="nav" id="nav"></header>
+
+<main>
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="top">
+  <canvas class="hero-cv" id="heroCanvas" aria-label="A recorded human hand moving an object, drawn as 3D joints"></canvas>
+  <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+  <div class="hero-copy">
+    <p class="kicker mono"><span class="dot"></span><span data-t="hero.kicker"></span></p>
+    <h1 class="h1 disp" id="heroTitle"></h1>
+    <p class="lede" data-t="hero.sub"></p>
+    <div class="ctas">
+      <a class="btn solid" href="#contact"><span data-t="hero.cta1"></span><i class="arr">→</i></a>
+      <a class="btn" href="data.html"><span data-t="hero.cta2"></span><i class="arr">→</i></a>
+    </div>
+  </div>
+  <div class="hero-read mono" id="heroRead" aria-hidden="true"></div>
+  <div class="hud mono" id="hud" aria-hidden="true"></div>
+  <p class="hero-fig mono"><span data-t="hero.fig"></span><span class="sep">/</span><span class="drag" data-t="hero.drag"></span></p>
+</section>
+
+<!-- ============ 01 THESIS ============ -->
+<section class="sec" id="thesis">
+  <div class="wrap grid">
+    <div class="col-text">
+      <div class="shead"><span class="idx">01</span><span class="lab mono" data-t="thesis.label"></span></div>
+      <h2 class="h2 disp" data-th="thesis.title"></h2>
+      <p class="body" data-t="thesis.body"></p>
+      <div class="legend mono">
+        <div><span class="key grey"></span><b data-t="thesis.a"></b><em data-t="thesis.aNote"></em></div>
+        <div><span class="key sig"></span><b data-t="thesis.b"></b><em data-t="thesis.bNote"></em></div>
+      </div>
+    </div>
+    <figure class="fig col-fig">
+      <div class="panel tall"><canvas id="thesisCanvas"></canvas><span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span></div>
+      <figcaption class="mono" data-t="thesis.fig"></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ 02 WHAT WE DELIVER ============ -->
+<section class="sec" id="deliver">
+  <div class="wrap">
+    <div class="shead"><span class="idx">02</span><span class="lab mono" data-t="home.deliverLabel"></span></div>
+    <div class="rows" id="rows"></div>
+  </div>
+</section>
+
+<!-- ============ 03 CONTACT ============ -->
+<section class="sec" id="contact">
+  <div class="wrap">
+    <div class="shead"><span class="idx">03</span><span class="lab mono" data-t="home.contactLabel"></span></div>
+    <div class="split-head">
+      <h2 class="h2 disp" data-t="home.contactTitle"></h2>
+      <p class="more"><a class="btn" href="work.html"><span data-t="home.more"></span><i class="arr">→</i></a></p>
+    </div>
+    <div class="doors" id="doors"></div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot" id="foot"></footer>
+
+<script src="content.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/main.js"></script>
+<script src="js/hero.js"></script>
+<script src="js/thesis.js"></script>
+<script src="js/drop.js"></script>
+</body>
+</html>
