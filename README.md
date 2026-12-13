@@ -55,6 +55,6 @@ Noto Sans SC (Chinese, loaded only when needed). All from Google Fonts.
 
 ## Before going live
 
-- Live at https://dropletlabs-xyz.github.io/droplet-vertex/ (GitHub Pages, branch `main`). `og:image` points there; change it if the site moves to its own domain.
+- Live at https://vertex.dropletlabs.xyz/ (GitHub Pages, branch `main`, custom domain set by the `CNAME` file; DNS is a CNAME record in Cloudflare pointing to `dropletlabs-xyz.github.io`). `og:image` uses that domain.
 - Contact email comes from `VX_CONTENT.site.email` (currently support@dropletlabs.xyz).
 - Animations deliberately ignore `prefers-reduced-motion` (same choice as the Droplet Labs site).
