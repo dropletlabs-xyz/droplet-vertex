@@ -1,7 +1,7 @@
-# Droplet Vertex — website
+# Vertex — website
 
-Marketing site for Droplet Vertex, the Droplet Labs humanoid data business
-("Data infrastructure for the humanoid buildout"). Static HTML/CSS/JS, no build step, no frameworks.
+Pitch site for Vertex, custom training data for robotics, operated by Droplet Labs.
+Static HTML/CSS/JS, no build step, no frameworks.
 
 ## Run locally
 
@@ -11,50 +11,49 @@ python tools/serve.py 8806
 
 Open http://localhost:8806 (no-cache server). `?lang=zh` opens the Chinese version.
 
+## Idea
+
+A vertex is the point where lines meet. Two lights, one warm (studio) and one cool (real workplaces), meet on
+the task; where they overlap the light is white. The logo, the pictures and the contact section
+all use this. The interface itself is only black, white and grey: every colour on the site comes from the two lights.
+
 ## Pages
 
 | Page | Sections |
 | --- | --- |
-| `index.html` home | Hero · 01 Thesis · 02 What we deliver (links to the pages below) · 03 Contact |
-| `data.html` Data | One episode · Spec · Coverage |
-| `body.html` Any body | Retargeting · Raw stays |
-| `trust.html` Trust | Quality gates · Provenance |
-| `work.html` Work with us | Tiers · Get in touch |
-
-The nav, its dropdown submenus, the phone menu, each sub-page header, the "Next" link and the footer
-are all built by `js/main.js` from `pages` in `content.js`. Add or rename a submenu item there.
+| `index.html` Home | One continuous camera move: the task → `#studio` → `#network` → `#line`. Then services and contact |
+| `data.html` Data services | Data modalities · Project specification · Condition coverage |
+| `body.html` Embodiments | Robots and end effectors · World models and evaluation |
+| `trust.html` Quality and compliance | Quality control · Consent and licensing |
+| `work.html` Submit a brief | Project brief form (choices become an e-mail draft). Reached from the buttons, not listed as a service |
 
 ## Where things live
 
 | File | What it holds |
 | --- | --- |
-| `content.js` | **All copy**, English and Chinese, same keys. Edit words here only. Also the contact email, the parent link and the page list. |
-| `*.html` | Page structure; text is filled in from `content.js` via `data-t` / `data-th`. Each page loads only the figure scripts it uses. |
-| `styles.css` | Design layer: colours, type, layout, responsive rules. |
-| `js/core.js` | Shared 3D math, camera projection, canvas sizing, off-screen pausing loop, SHA-256. |
-| `js/sim.js` | The procedural "recording": two 26-joint hands (OpenXR layout), head pose, objects, validity, contact. Every figure samples it. |
-| `js/hero.js` | Fig. 00, the orbitable live capture in the hero. |
-| `js/thesis.js` | Fig. 01, video pixels vs action trajectories. |
-| `js/episode.js` | Fig. 02, first-person stereo views + scrubbable multi-track timeline (hash is a real SHA-256 of the track data). |
-| `js/diversity.js` | Fig. 03, task × scene × object cube. |
-| `js/body.js` | Fig. 04, retargeting: human, dexterous hand, parallel gripper, arm (real IK). |
-| `js/gates.js` | Fig. 05, three quality gates. |
-| `js/proof.js` | Fig. 06, Merkle tree of a day's clips (real SHA-256), anchored root. |
-| `js/drop.js` | Footer droplet point cloud. |
-| `js/main.js` | Shell (nav + submenus, phone menu, footer), language switch, reveal-on-scroll, progress chain. |
+| `content.js` | **All copy**, English and Chinese, same keys. Edit words here only. Also the contact e-mail and page list. |
+| `*.html` | Page structure; text is filled in from `content.js` through `data-t`, `data-rows`, `data-steps`, `data-ctl`, `data-each`. |
+| `styles.css` | Colours, type, layout, responsive rules. |
+| `js/main.js` | Menu, phone menu, footer, language switch, project brief form. |
+| `js/logo.js` | The wordmark as inline SVG. Files for other uses are in `assets/`. |
+| `js/core.js` | Vectors, easing, canvas sizing, animation loop: pauses off screen, 60 fps while the visitor scrolls or points, 30 fps otherwise. |
+| `js/sim.js` | The demonstration: two 26-joint hands, head pose and objects as a function of time. Grips are solved so that fingers stop at the surface of the part. |
+| `js/gl.js` | Small WebGL2 renderer: capsules and boxes, two shadow-casting spotlights with visible beams, bloom, grain, data layers. Draws at most 1.7 million pixels per frame and lowers that when frames come late. |
+| `js/set.js` | Everything that stands on set: operator, robots, benches, sets, camera rigs, factory stations, line modules. |
+| `js/home.js` `js/take.js` `js/lineup.js` `js/sheet.js` | Home camera move · four data layers · embodiment line-up · contact sheets. |
+
+Without WebGL the home page shows `assets/still-1..4.jpg` and the other pictures are hidden.
+
+## Logo files
+
+`vertex-logo.svg` (dark background) · `vertex-logo-light.svg` (light background) · `vertex-logo-white.svg` ·
+`vertex-logo-black.svg` · `vertex-mark.svg` · `vertex-mark-light.svg` · `vertex-tile.svg` (app icon) · `favicon.svg`
 
 ## Type
 
-Hubot Sans (display, wide), Mona Sans (text), Martian Mono (data labels), Doto (dot-matrix section numbers),
-Noto Sans SC (Chinese, loaded only when needed). All from Google Fonts.
+Special Gothic (text and headings), Special Gothic Expanded One (wordmark, outlined), Noto Sans SC (Chinese, loaded only when needed).
 
 ## Debug parameters
 
-`?static` draws one frame and skips transitions (for screenshots) · `?ht=4.5` hero start time ·
-`?cam=yaw,pitch,dist,follow` hero camera · `?bm=0..3` retargeting mode.
-
-## Before going live
-
-- Live at https://vertex.dropletlabs.xyz/ (GitHub Pages, branch `main`, custom domain set by the `CNAME` file; DNS is a CNAME record in Cloudflare pointing to `dropletlabs-xyz.github.io`). `og:image` uses that domain.
-- Contact email comes from `VX_CONTENT.site.email` (currently support@dropletlabs.xyz).
-- Animations deliberately ignore `prefers-reduced-motion` (same choice as the Droplet Labs site).
+`?u=0..3` holds the home camera at one position · `?st=4.4` moment of the demonstration ·
+`?set=line|kitchen|depot`, `?light=both|warm|low`, `?cam=wide|close|ego` studio options · `?static` draws one frame.

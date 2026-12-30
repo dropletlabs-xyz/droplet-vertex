@@ -19,5 +19,5 @@ class Handler(SimpleHTTPRequestHandler):
         sys.stdout.write("%s %s\n" % (self.log_date_time_string(), fmt % args)); sys.stdout.flush()
 
 Handler.extensions_map.update({'.js': 'text/javascript', '.svg': 'image/svg+xml', '.css': 'text/css'})
-print(f'Droplet Vertex dev server on http://localhost:{PORT} (no-cache)', flush=True)
+print(f'Vertex dev server on http://localhost:{PORT} (no-cache)', flush=True)
 ThreadingHTTPServer(('', PORT), Handler).serve_forever()

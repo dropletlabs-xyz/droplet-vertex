@@ -3,98 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Data · Droplet Vertex</title>
-<meta name="description" content="First-person human action data for robot learning: stereo video, 3D hand and head motion, task and outcome, with provenance you can verify. A Droplet Labs company.">
+<title>Data services · Vertex</title>
+<meta name="description" content="Capture conditions, modalities and annotation guidelines are defined for each project. Delivery follows the format your training pipeline already uses.">
 <meta name="theme-color" content="#050505">
+<link rel="canonical" href="https://vertex.dropletlabs.xyz/data.html">
+<meta property="og:site_name" content="Vertex">
+<meta property="og:title" content="Data services · Vertex">
+<meta property="og:description" content="Capture conditions, modalities and annotation guidelines are defined for each project. Delivery follows the format your training pipeline already uses.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vertex.dropletlabs.xyz/data.html">
+<meta property="og:image" content="https://vertex.dropletlabs.xyz/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,200..900&family=Mona+Sans:wdth,wght@75..125,200..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Doto:wght@500..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-page="data">
-
 <header class="nav" id="nav"></header>
+<main id="top">
+<section class="ph wrap" id="ph"></section>
 
-<main>
-
-<section class="phead" id="top"><div class="wrap" id="pheadIn"></div></section>
-
-<!-- ============ 01 EPISODE ============ -->
-<section class="sec" id="episode">
-  <div class="wrap">
-    <div class="split-head">
-      <div>
-        <div class="shead"><span class="idx">01</span><span class="lab mono" data-t="episode.label"></span></div>
-        <h2 class="h2 disp" data-th="episode.title"></h2>
-      </div>
-      <p class="body" data-t="episode.body"></p>
-    </div>
-    <figure class="fig ep">
-      <div class="stereo">
-        <div class="panel eye"><canvas id="eyeL"></canvas><span class="eye-lab mono" data-t="episode.camL"></span><span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span></div>
-        <div class="panel eye"><canvas id="eyeR"></canvas><span class="eye-lab mono" data-t="episode.camR"></span><span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span></div>
-      </div>
-      <div class="ep-bar mono">
-        <button class="play" id="epPlay" type="button"><span class="ico"></span><span id="epPlayT"></span></button>
-        <span class="tc" id="epTC">00:00:00:00</span>
-        <span class="hint" data-t="episode.scrub"></span>
-        <span class="ep-id" id="epId"></span>
-      </div>
-      <div class="panel tl-panel"><canvas id="timeline"></canvas></div>
-      <figcaption class="mono" data-t="episode.fig"></figcaption>
-    </figure>
+<section class="fig-sec" id="layers">
+  <div class="take">
+    <canvas id="take" role="img" aria-label="One rendered manipulation task shown as video, depth, instance masks and hand pose"></canvas><canvas id="takePose" aria-hidden="true"></canvas>
+    <div class="lays" data-each="layers.names"><span class="lay" data-i="0"></span><span class="lay" data-i="1"></span><span class="lay" data-i="2"></span><span class="lay" data-i="3"></span></div>
+    <button class="cut" type="button" role="slider" aria-label="Divider 1" aria-valuemin="0" aria-valuemax="100"></button><button class="cut" type="button" role="slider" aria-label="Divider 2" aria-valuemin="0" aria-valuemax="100"></button><button class="cut" type="button" role="slider" aria-label="Divider 3" aria-valuemin="0" aria-valuemax="100"></button>
   </div>
+  <div class="wrap under"><div class="ctl row" id="takeCtl" data-ctl="layers.groups"></div><p class="note"><span data-t="layers.hint"></span><span data-t="layers.note"></span></p></div>
+  <div class="wrap two"><h2 data-t="layers.title"></h2><p class="lede" data-t="layers.body"></p></div>
 </section>
 
-<!-- ============ 02 SPEC ============ -->
-<section class="sec" id="spec">
-  <div class="wrap">
-    <div class="split-head">
-      <div>
-        <div class="shead"><span class="idx">02</span><span class="lab mono" data-t="episode.specLabel"></span></div>
-        <h2 class="h2 disp" data-t="episode.specHead"></h2>
-      </div>
-      <p class="spec-t mono" data-t="episode.specTitle"></p>
-    </div>
-    <dl class="spec-g" id="specList"></dl>
-  </div>
+<section class="sec wrap two" id="spec"><h2 data-t="spec.title"></h2><dl class="rows" data-rows="spec.rows"></dl></section>
+
+<section class="sec wrap" id="coverage">
+  <div class="two"><h2 data-t="coverage.title"></h2><p class="lede" data-t="coverage.body"></p></div>
+  <div class="cols" data-each="coverage.cols"><span data-i="0"></span><span data-i="1"></span><span data-i="2"></span></div>
+  <canvas id="sheet2" class="contact-sheet" data-mode="cover" role="img" aria-label="Rendered frames of the same tasks under different sets, lighting and viewpoints"></canvas>
+  <p class="note"><span data-t="coverage.note"></span></p>
 </section>
-
-<!-- ============ 03 DIVERSITY ============ -->
-<section class="sec" id="diversity">
-  <div class="wrap grid rev">
-    <figure class="fig col-fig">
-      <div class="panel sq"><canvas id="divCanvas"></canvas><span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
-        <div class="div-read mono"><span class="big doto" id="divCells">0</span><span data-t="diversity.cells"></span></div>
-      </div>
-      <figcaption class="mono" data-t="diversity.fig"></figcaption>
-    </figure>
-    <div class="col-text">
-      <div class="shead"><span class="idx">03</span><span class="lab mono" data-t="diversity.label"></span></div>
-      <h2 class="h2 disp" data-th="diversity.title"></h2>
-      <p class="body" data-t="diversity.body"></p>
-      <div class="seg mono" role="tablist" id="divSeg">
-        <button type="button" role="tab" data-mode="0" data-t="diversity.modeA"></button>
-        <button type="button" role="tab" data-mode="1" data-t="diversity.modeB"></button>
-      </div>
-      <p class="same mono" data-t="diversity.same"></p>
-    </div>
-  </div>
-</section>
-
-<nav class="next" id="next" aria-label="Next page"></nav>
-
+<nav class="next wrap" id="next"></nav>
 </main>
-
-<footer class="foot" id="foot"></footer>
-
+<footer id="foot"></footer>
 <script src="content.js"></script>
 <script src="js/core.js"></script>
+<script src="js/logo.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/set.js"></script>
+<script src="js/take.js"></script>
+<script src="js/sheet.js"></script>
 <script src="js/main.js"></script>
-<script src="js/episode.js"></script>
-<script src="js/diversity.js"></script>
-<script src="js/drop.js"></script>
 </body>
 </html>

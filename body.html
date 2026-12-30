@@ -3,65 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Any body · Droplet Vertex</title>
-<meta name="description" content="First-person human action data for robot learning: stereo video, 3D hand and head motion, task and outcome, with provenance you can verify. A Droplet Labs company.">
+<title>Embodiments · Vertex</title>
+<meta name="description" content="The capture plan is based on the degrees of freedom and end effector of the target robot. Workspace and sensor placement are part of the same design.">
 <meta name="theme-color" content="#050505">
+<link rel="canonical" href="https://vertex.dropletlabs.xyz/body.html">
+<meta property="og:site_name" content="Vertex">
+<meta property="og:title" content="Embodiments · Vertex">
+<meta property="og:description" content="The capture plan is based on the degrees of freedom and end effector of the target robot. Workspace and sensor placement are part of the same design.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vertex.dropletlabs.xyz/body.html">
+<meta property="og:image" content="https://vertex.dropletlabs.xyz/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hubot+Sans:wdth,wght@75..125,200..900&family=Mona+Sans:wdth,wght@75..125,200..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Doto:wght@500..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-page="body">
-
 <header class="nav" id="nav"></header>
+<main id="top">
+<section class="ph wrap" id="ph"></section>
 
-<main>
-
-<section class="phead" id="top"><div class="wrap" id="pheadIn"></div></section>
-
-<!-- ============ 01 RETARGETING ============ -->
-<section class="sec" id="retarget">
-  <div class="wrap grid">
-    <div class="col-text">
-      <div class="shead"><span class="idx">01</span><span class="lab mono" data-t="body.label"></span></div>
-      <h2 class="h2 disp" data-th="body.title"></h2>
-      <p class="body" data-t="body.body"></p>
-      <ul class="modes" id="bodyModes" role="tablist"></ul>
-    </div>
-    <figure class="fig col-fig">
-      <div class="panel tall"><canvas id="bodyCanvas"></canvas><span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
-        <div class="body-read mono" id="bodyRead"></div>
-      </div>
-      <figcaption class="mono" data-t="body.fig"></figcaption>
-    </figure>
-  </div>
+<section class="fig-sec" id="lineup-sec">
+  <div class="line-up"><canvas id="lineup" role="img" aria-label="A person, a dexterous hand, an arm with a gripper and a humanoid performing the same task"></canvas>
+    <div class="names" id="lineNames" data-each="lineup.names"><button type="button" data-i="0"></button><button type="button" data-i="1"></button><button type="button" data-i="2"></button><button type="button" data-i="3"></button></div></div>
+  <div class="wrap under"><p class="note"><span data-t="lineup.hint"></span><span data-t="lineup.note"></span></p></div>
+  <div class="wrap two"><h2 data-t="lineup.title"></h2><p class="lede" data-t="lineup.body"></p></div>
 </section>
-
-<!-- ============ 02 RAW STAYS ============ -->
-<section class="sec" id="raw">
-  <div class="wrap">
-    <div class="split-head">
-      <div>
-        <div class="shead"><span class="idx">02</span><span class="lab mono" data-t="body.rawLabel"></span></div>
-        <h2 class="h2 disp" data-th="body.rawTitle"></h2>
-      </div>
-      <p class="raw"><span class="raw-i" aria-hidden="true"></span><span data-t="body.raw"></span></p>
-    </div>
-  </div>
+<section class="sec wrap" id="models">
+  <div class="two"><h2 data-t="models.title"></h2><p class="lede" data-t="models.body"></p></div>
+  <div class="cols four" data-each="models.views"><span data-i="0"></span><span data-i="1"></span><span data-i="2"></span><span data-i="3"></span></div>
+  <canvas id="sheet2" class="contact-sheet" data-mode="views" role="img" aria-label="One moment rendered from four synchronised cameras"></canvas>
+  <p class="note"><span data-t="lineup.note"></span></p>
 </section>
-
-<nav class="next" id="next" aria-label="Next page"></nav>
-
+<nav class="next wrap" id="next"></nav>
 </main>
-
-<footer class="foot" id="foot"></footer>
-
+<footer id="foot"></footer>
 <script src="content.js"></script>
 <script src="js/core.js"></script>
+<script src="js/logo.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/set.js"></script>
+<script src="js/lineup.js"></script>
+<script src="js/sheet.js"></script>
 <script src="js/main.js"></script>
-<script src="js/body.js"></script>
-<script src="js/drop.js"></script>
 </body>
 </html>

@@ -1,208 +1,128 @@
-/* sim.js — a procedural recorded episode: two 26-joint hands (OpenXR layout), a head camera,
-   one object moved from a sink to a rack. Everything is a pure function of time, so every
-   figure (hero, stereo views, timeline, retargeting) can sample the same "recording". */
+/* sim.js — the demonstration every picture shows: a right hand picks a part up on the tray and places it on
+   the fixture, then returns it, so the loop has no cut. Two 26-joint hands (OpenXR order), the gaze and the part
+   are pure functions of time. Grips are solved, not drawn: each finger closes until its surface meets the part. */
 (function () {
-  const VX = window.VX, V = VX.V;
-  const T = 9.6; // seconds per episode
-
-  const JOINTS = ['PALM', 'WRIST',
-    'THUMB_METACARPAL', 'THUMB_PROXIMAL', 'THUMB_DISTAL', 'THUMB_TIP',
-    'INDEX_METACARPAL', 'INDEX_PROXIMAL', 'INDEX_INTERMEDIATE', 'INDEX_DISTAL', 'INDEX_TIP',
-    'MIDDLE_METACARPAL', 'MIDDLE_PROXIMAL', 'MIDDLE_INTERMEDIATE', 'MIDDLE_DISTAL', 'MIDDLE_TIP',
-    'RING_METACARPAL', 'RING_PROXIMAL', 'RING_INTERMEDIATE', 'RING_DISTAL', 'RING_TIP',
-    'LITTLE_METACARPAL', 'LITTLE_PROXIMAL', 'LITTLE_INTERMEDIATE', 'LITTLE_DISTAL', 'LITTLE_TIP'];
+  const VX = window.VX, V = VX.V, mix = VX.mix, clamp = VX.clamp;
   const BONES = [[1, 2], [2, 3], [3, 4], [4, 5]];
   for (let f = 0; f < 4; f++) { const b = 6 + f * 5; BONES.push([1, b], [b, b + 1], [b + 1, b + 2], [b + 2, b + 3], [b + 3, b + 4]); }
-  const PALM_LINKS = [[3, 7], [7, 12], [12, 17], [17, 22], [2, 6], [6, 11], [11, 16], [16, 21]];
-  const TIPS = [5, 10, 15, 20, 25];
 
-  /* ---- hand geometry, local coords: [u distal, v thumb-side, n palmar] in metres ---- */
+  /* ---------- hand: local axes [u towards the fingertips, v towards the thumb, n out of the palm], metres ---------- */
   const FINGERS = [
-    { mb: [0.010, 0.017, 0.004], kn: [0.088, 0.026, 0.003], L: [0.042, 0.025, 0.021], sp: 0.10, k: 0.95 },
-    { mb: [0.010, 0.005, 0.004], kn: [0.092, 0.006, 0.003], L: [0.046, 0.028, 0.023], sp: 0.0, k: 1.0 },
-    { mb: [0.010, -0.007, 0.004], kn: [0.087, -0.013, 0.003], L: [0.043, 0.027, 0.022], sp: -0.09, k: 1.05 },
-    { mb: [0.010, -0.017, 0.003], kn: [0.077, -0.030, 0.002], L: [0.034, 0.021, 0.019], sp: -0.20, k: 1.12 }
+    { mb: [0.010, 0.017, 0.004], kn: [0.088, 0.026, 0.003], L: [0.042, 0.025, 0.021], sp: 0.055 },
+    { mb: [0.010, 0.005, 0.004], kn: [0.092, 0.006, 0.003], L: [0.046, 0.028, 0.023], sp: 0.0 },
+    { mb: [0.010, -0.007, 0.004], kn: [0.087, -0.013, 0.003], L: [0.043, 0.027, 0.022], sp: -0.05 },
+    { mb: [0.010, -0.017, 0.003], kn: [0.077, -0.030, 0.002], L: [0.034, 0.021, 0.019], sp: -0.11 }
   ];
-  const TH = {
-    cmc: [0.020, 0.020, 0.014], L: [0.045, 0.032, 0.027],
-    open: [[0.55, 0.78, 0.28], [0.72, 0.64, 0.25], [0.82, 0.52, 0.22]],
-    wide: [[0.42, 0.88, 0.20], [0.52, 0.84, 0.15], [0.60, 0.78, 0.12]],
-    close: [[0.62, 0.50, 0.60], [0.52, 0.08, 0.85], [0.28, -0.28, 0.92]]
-  };
+  const TH = { cmc: [0.020, 0.020, 0.014], L: [0.045, 0.032, 0.027] };
+  /* drawn radii at each joint: four fingers (knuckle to tip) and the thumb */
+  const FR = [[0.0112, 0.0102, 0.0095, 0.0086], [0.0115, 0.0105, 0.0098, 0.0088], [0.0110, 0.0100, 0.0093, 0.0084], [0.0099, 0.0090, 0.0083, 0.0076]];
+  const TR = [0.0160, 0.0126, 0.0113, 0.0098];
 
-  function handLocal(g) {
-    const P = new Array(26);
-    P[1] = [0, 0, 0];
-    P[0] = [0.048, 0, 0.008];
-    const s = g < 0 ? Math.min(1, -g / 0.3) : Math.min(1, g);
-    const tgt = g < 0 ? TH.wide : TH.close;
-    let p = TH.cmc; P[2] = p;
-    for (let i = 0; i < 3; i++) { p = V.add(p, V.mul(V.norm(V.lerp(TH.open[i], tgt[i], s)), TH.L[i])); P[3 + i] = p; }
-    for (let fi = 0; fi < 4; fi++) {
-      const F = FINGERS[fi], b = 6 + fi * 5;
-      let a1, a2, a3, sp = F.sp;
-      if (g < 0) { a1 = 0.12 - 0.15 * s; a2 = 0.18 - 0.16 * s; a3 = 0.10 - 0.08 * s; sp *= 1 + 0.6 * s; }
-      else { const q = Math.min(1, g * F.k); a1 = 0.12 + 1.2 * q; a2 = 0.18 + 1.27 * q; a3 = 0.10 + 0.75 * q; sp *= 1 - 0.6 * q; }
-      const du = Math.cos(sp), dv = Math.sin(sp);
-      const dir = (a) => [Math.cos(a) * du, Math.cos(a) * dv, Math.sin(a)];
-      P[b] = F.mb; P[b + 1] = F.kn;
-      let q = F.kn, a = a1;
-      q = V.add(q, V.mul(dir(a), F.L[0])); P[b + 2] = q;
-      a += a2; q = V.add(q, V.mul(dir(a), F.L[1])); P[b + 3] = q;
-      a += a3; q = V.add(q, V.mul(dir(a), F.L[2])); P[b + 4] = q;
+  /* a hand shape: three bend angles per finger, three thumb link directions, finger spread */
+  const REST_H = { f: [[0.26, 0.40, 0.22], [0.32, 0.44, 0.24], [0.38, 0.48, 0.26], [0.44, 0.50, 0.28]], th: [[0.66, 0.66, 0.36], [0.80, 0.52, 0.30], [0.88, 0.40, 0.26]], sp: 1 };
+  const OPEN_H = { f: [[0.10, 0.26, 0.16], [0.10, 0.26, 0.16], [0.12, 0.28, 0.16], [0.14, 0.30, 0.18]], th: [[-0.12, 0.14, 0.98], [0.06, 0.02, 1.0], [0.34, -0.02, 0.94]], sp: 1.15 };
+  const FLAT_H = { f: [[0.10, 0.24, 0.20], [0.10, 0.26, 0.22], [0.12, 0.28, 0.22], [0.16, 0.30, 0.24]], th: [[0.84, 0.46, 0.20], [0.93, 0.26, 0.14], [0.97, 0.14, 0.12]], sp: 1.2 };
+  const WRAP_TH = [[0.20, 0.06, 0.98], [0.74, -0.06, 0.67], [0.99, -0.10, 0.05]];
+
+  function joints(h) {
+    const P = new Array(26); P[1] = [0, 0, 0]; P[0] = [0.048, 0, 0.008];
+    let p = TH.cmc; P[2] = p; for (let i = 0; i < 3; i++) { p = V.add(p, V.mul(V.norm(h.th[i]), TH.L[i])); P[3 + i] = p; }
+    for (let k = 0; k < 4; k++) {
+      const F = FINGERS[k], b = 6 + k * 5, sp = F.sp * h.sp, du = Math.cos(sp), dv = Math.sin(sp); P[b] = F.mb; P[b + 1] = F.kn;
+      let q = F.kn, a = 0; for (let i = 0; i < 3; i++) { a += h.f[k][i]; q = V.add(q, V.mul([Math.cos(a) * du, Math.cos(a) * dv, Math.sin(a)], F.L[i])); P[b + 2 + i] = q; }
     }
     return P;
   }
+  const blendH = (a, b, t) => ({ f: a.f.map((x, i) => x.map((y, j) => mix(y, b.f[i][j], t))), th: a.th.map((x, i) => V.lerp(V.norm(x), V.norm(b.th[i]), t)), sp: mix(a.sp, b.sp, t) });
 
-  // Hand frame from roll / pitch / yaw. side: 1 right hand, -1 left hand (mirror).
-  function handFrame(o, side) {
-    const cr = Math.cos(o.r), sr = Math.sin(o.r);
-    const u = [0, 0, -1];
-    const v = side > 0 ? [-cr, sr, 0] : [cr, sr, 0];
-    const n = side > 0 ? V.cross(v, u) : V.cross(u, v);
-    const yaw = side > 0 ? o.y : -o.y;
-    const tf = (a) => V.rotY(V.rotX(a, o.p), yaw);
-    return { u: tf(u), v: tf(v), n: tf(n) };
+  /* hand axes in the world from roll / pitch / yaw. side: 1 right hand, -1 left hand (mirrored) */
+  function frame(o, side) {
+    const cr = Math.cos(o.r), sr = Math.sin(o.r), u = [0, 0, -1], v = side > 0 ? [-cr, sr, 0] : [cr, sr, 0], n = side > 0 ? V.cross(v, u) : V.cross(u, v);
+    const tf = (a) => V.rotY(V.rotX(a, o.p), side > 0 ? o.y : -o.y); return { u: tf(u), v: tf(v), n: tf(n) };
   }
 
-  /* ---- scene ---- */
-  const A = [-0.17, 0, 0.0], B = [0.20, 0.035, -0.14];
-  const REST = [0.15, 0.075, 0.15];
-  const ORI_REST = { r: 0.12, p: -0.30, y: 0.12 };
-  const ORI_GRASP = { r: 1.30, p: -0.10, y: 0.28 };
+  /* ---------- parts: signed distance to the surface, base at the origin ---------- */
+  const disc = (p, y0, y1, r0, r1) => { const h = clamp((p[1] - y0) / (y1 - y0), 0, 1), d = Math.hypot(p[0], p[2]) - mix(r0, r1, h), e = Math.max(y0 - p[1], p[1] - y1); return Math.hypot(Math.max(d, 0), Math.max(e, 0)) + Math.min(Math.max(d, e), 0); };
   const OBJECTS = [
-    { k: 'mug', r: 0.040, h: 0.095, hg: 0.045, g: 0.60 },
-    { k: 'bottle', r: 0.032, h: 0.21, hg: 0.07, g: 0.70 },
-    { k: 'box', r: 0.036, h: 0.12, hg: 0.055, g: 0.58 }
+    { k: 'mug', r: 0.0405, hg: 0.050, d: (p) => Math.min(disc(p, 0, 0.012, 0.0405, 0.0405), disc(p, 0, 0.062, 0.0375, 0.0375), disc(p, 0.062, 0.071, 0.040, 0.040), disc(p, 0.071, 0.090, 0.028, 0.0265), disc(p, 0.09, 0.096, 0.017, 0.017)) },
+    { k: 'bottle', r: 0.032, hg: 0.072, d: (p) => Math.min(disc(p, 0, 0.115, 0.032, 0.032), disc(p, 0.112, 0.150, 0.0315, 0.0135), disc(p, 0.15, 0.205, 0.0155, 0.0155)) },
+    { k: 'box', r: 0.036, hg: 0.064, d: (p) => { const a = Math.abs(p[0]) - 0.036, b = Math.abs(p[1] - 0.06) - 0.06, c = Math.abs(p[2]) - 0.036; return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(Math.max(a, b, c), 0); } }
   ];
-  const STEP_OF_SEG = [0, 1, 1, 2, 3, 4, 5, 6, 7, 7, 0];
 
-  function graspWrist(P, obj) {
-    const f = handFrame(ORI_GRASP, 1);
-    const Q = V.add(P, [0, obj.hg, 0]);
-    return V.sub(V.sub(Q, V.mul(f.n, obj.r + 0.024)), V.mul(f.u, 0.060));
-  }
-
-  const episodes = OBJECTS.map((obj, i) => {
-    const fG = handFrame(ORI_GRASP, 1);
-    const GA = graspWrist(A, obj), GB = graspWrist(B, obj);
-    const back = (W) => V.add(V.sub(W, V.mul(fG.n, 0.075)), [0, 0.035, 0]);
-    const g1 = obj.g;
-    const K = [
-      { t: 0.0, w: REST, o: ORI_REST, g: 0.12 },
-      { t: 0.8, w: REST, o: ORI_REST, g: 0.12 },
-      { t: 2.2, w: back(GA), o: ORI_GRASP, g: -0.28 },
-      { t: 2.8, w: GA, o: ORI_GRASP, g: -0.22 },
-      { t: 3.3, w: GA, o: ORI_GRASP, g: g1 },
-      { t: 3.9, w: V.add(GA, [0, 0.10, 0]), o: ORI_GRASP, g: g1 },
-      { t: 5.4, w: V.add(GB, [0, 0.085, 0]), o: ORI_GRASP, g: g1, arc: 0.09 },
-      { t: 6.0, w: GB, o: ORI_GRASP, g: g1 },
-      { t: 6.5, w: GB, o: ORI_GRASP, g: -0.22 },
-      { t: 7.1, w: back(GB), o: ORI_GRASP, g: -0.15 },
-      { t: 8.4, w: REST, o: ORI_REST, g: 0.12 },
-      { t: 9.6, w: REST, o: ORI_REST, g: 0.12 }
-    ];
-    return { i, obj, K, pts: objectPoints(obj) };
-  });
-
-  const wrapT = (t) => ((t % T) + T) % T;
-
-  function sampleK(K, t) {
-    t = wrapT(t);
-    let i = 0;
-    while (i < K.length - 2 && t >= K[i + 1].t) i++;
-    const a = K[i], b = K[i + 1];
-    const s = VX.smooth((t - a.t) / (b.t - a.t));
-    let w = V.lerp(a.w, b.w, s);
-    if (b.arc) w = [w[0], w[1] + Math.sin(Math.PI * s) * b.arc, w[2]];
-    const o = { r: VX.mix(a.o.r, b.o.r, s), p: VX.mix(a.o.p, b.o.p, s), y: VX.mix(a.o.y, b.o.y, s) };
-    return { w, o, g: VX.mix(a.g, b.g, s), seg: i };
-  }
-
-  function pose(ep, t) {
-    const tt = wrapT(t);
-    const s = sampleK(ep.K, tt);
-    const jit = [Math.sin(tt * 2.3) * 0.0018, Math.sin(tt * 3.1 + 1) * 0.0014, Math.sin(tt * 1.7 + 2) * 0.0018];
-    const wR = V.add(s.w, jit);
-    const fR = handFrame(s.o, 1);
-    const R = handLocal(s.g).map((l) => V.frame(wR, fR, l));
-
-    const wL = [-0.27 + 0.006 * Math.sin(tt * 0.9), 0.045 + 0.003 * Math.sin(tt * 1.3), 0.19 + 0.004 * Math.sin(tt * 0.7 + 1)];
-    const fL = handFrame({ r: 0.18, p: -0.22, y: 0.35 }, -1);
-    const L = handLocal(0.28 + 0.05 * Math.sin(tt * 0.8)).map((l) => V.frame(wL, fL, l));
-
-    const obj = ep.obj;
-    let base;
-    if (tt < 3.22) base = A;
-    else if (tt > 6.36) base = B;
-    else { const Q = V.add(V.add(wR, V.mul(fR.u, 0.06)), V.mul(fR.n, obj.r + 0.024)); base = [Q[0], Q[1] - obj.hg, Q[2]]; }
-    const alpha = Math.min(VX.clamp(tt / 0.5, 0, 1), VX.clamp((T - tt) / 0.6, 0, 1));
-    const contact = tt > 3.12 && tt < 6.42;
-
-    // head: looks slightly ahead of the right hand
-    const ahead = sampleK(ep.K, tt + 0.35).w;
-    const gaze = V.lerp(ahead, [-0.02, 0, 0.02], 0.3);
-    const hp = [0.02 + ahead[0] * 0.08, 0.60 + 0.004 * Math.sin(tt * 1.7), 0.46 + 0.008 * Math.sin(tt * 0.6)];
-    const hf = V.norm(V.sub(gaze, hp));
-    const head = { p: hp, f: hf, yaw: Math.atan2(hf[0], -hf[2]), pitch: Math.asin(hf[1]), roll: 0.03 * Math.sin(tt * 0.9) };
-
-    const frame = Math.floor(tt * 30);
-    const inView = (pt) => { const d = V.norm(V.sub(pt, hp)); return Math.acos(VX.clamp(V.dot(d, hf), -1, 1)) < 0.80; };
-    const occl = (tt > 3.0 && tt < 3.17) || (tt > 6.28 && tt < 6.44);
-    const validR = inView(R[0]) && !occl && VX.hash(frame * 7 + 1) > 0.012;
-    const validL = inView(L[0]) && VX.hash(frame * 7 + 2) > 0.015;
-
-    return { t: tt, frame, R, L, fR, fL, wR, g: s.g, head, obj: { k: obj.k, base, alpha, pts: ep.pts }, contact,
-      step: STEP_OF_SEG[s.seg], validR, validL };
-  }
-
-  /* ---- object point clouds (local, base at origin) ---- */
-  function objectPoints(obj) {
-    const pts = [], r = obj.r, h = obj.h;
-    const ring = (y, rad, n) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; pts.push([Math.cos(a) * rad, y, Math.sin(a) * rad]); } };
-    if (obj.k === 'mug') {
-      for (let k = 0; k <= 7; k++) ring((k / 7) * h, r, 26);
-      ring(h, r * 0.86, 22); ring(0.004, r * 0.6, 14);
-      for (let i = 0; i <= 12; i++) {
-        const a = -Math.PI / 2 + (i / 12) * Math.PI;
-        for (const x of [-0.005, 0.005]) pts.push([x, h * 0.5 + Math.sin(a) * 0.031, r + 0.004 + Math.cos(a) * 0.024]);
-      }
-    } else if (obj.k === 'bottle') {
-      const rad = (y) => (y < 0.55 * h ? r : y < 0.75 * h ? VX.mix(r, r * 0.36, (y - 0.55 * h) / (0.2 * h)) : r * 0.36);
-      for (let y = 0; y <= h + 1e-6; y += h / 13) ring(y, rad(y), Math.max(10, Math.round(26 * rad(y) / r)));
-      ring(h + 0.012, r * 0.40, 10); ring(h + 0.012, r * 0.2, 6);
-    } else {
-      const c = [[-r, -r], [r, -r], [r, r], [-r, r]];
-      for (let i = 0; i < 4; i++) {
-        const [x0, z0] = c[i], [x1, z1] = c[(i + 1) % 4];
-        for (let k = 0; k < 7; k++) { const s = k / 7; for (const y of [0, h]) pts.push([VX.mix(x0, x1, s), y, VX.mix(z0, z1, s)]); }
-        for (let k = 0; k <= 9; k++) pts.push([x0, (k / 9) * h, z0]);
-      }
-      for (let k = 1; k < 6; k++) for (let j = 1; j < 6; j++) pts.push([VX.mix(-r, r, j / 6), (k / 6) * h, r]);
+  /* ---------- grip solver ---------- */
+  const GRIP = { r: 1.36, p: -0.08, y: 0 };
+  function solve(obj) {
+    const f = frame(GRIP, 1), local = (o, l) => V.frame([0, 0, 0], f, [l[0] - o[0], l[1], l[2] - o[2]]);
+    const dist = (o, l) => { const p = local(o, l); return obj.d([p[0], p[1] + obj.hg, p[2]]); };          // o = where the part's axis sits in the hand
+    const seg = (o, a, b, ra, rb) => { let m = 9; for (let i = 0; i <= 8; i++) { const t = i / 8; m = Math.min(m, dist(o, V.lerp(a, b, t)) - mix(ra, rb, t)); } return m; };
+    /* seat the part against the palm */
+    const P0 = joints(OPEN_H), palm = (o) => { let m = 9; for (let k = 0; k < 4; k++) m = Math.min(m, seg(o, P0[6 + k * 5], P0[7 + k * 5], 0.0145, 0.0145)); for (const x of [0.012, 0.034, 0.058]) m = Math.min(m, dist(o, [x, -0.024, 0.009]) - 0.0136); return Math.min(m, seg(o, P0[1], P0[2], 0.0175, 0.0165), seg(o, P0[2], P0[3], TR[0], TR[1]), seg(o, P0[2], V.lerp(P0[6], P0[7], 0.62), 0.0140, 0.0105)); };
+    const u0 = 0.0400 + obj.r; let n0 = 0.12; while (n0 > 0.03 && palm([u0, 0, n0 - 0.0002]) > 0.0006) n0 -= 0.0002;
+    const o = [u0, 0, n0], h = { f: OPEN_H.f.map((a) => a.slice()), th: OPEN_H.th.map((a) => V.norm(a)), sp: OPEN_H.sp }, N = 400, EPS = 0.0004;
+    const link = (P, b, R, i) => seg(o, P[b + i], P[b + 1 + i], R[i] * 1.06, R[i + 1]);
+    for (let k = 0; k < 4; k++) { // fingers: bend every joint until the links beyond it touch
+      const go = [1, 1, 1], da = [1.15 / N, 1.55 / N, 1.05 / N];
+      for (let s = 0; s < N && (go[0] || go[1] || go[2]); s++) for (let i = 0; i < 3; i++) if (go[i]) { h.f[k][i] += da[i]; const P = joints(h); let m = 9; for (let j = i; j < 3; j++) m = Math.min(m, link(P, 7 + k * 5, FR[k], j)); if (m < EPS) { h.f[k][i] -= da[i]; go[i] = 0; } }
     }
-    return pts;
+    const go = [1, 1, 1], st = [0, 0, 0];
+    for (let s = 0; s < N && (go[0] || go[1] || go[2]); s++) for (let i = 0; i < 3; i++) if (go[i]) {
+      const old = h.th[i]; st[i] += 1 / N; h.th[i] = V.norm(V.lerp(V.norm(OPEN_H.th[i]), V.norm(WRAP_TH[i]), st[i])); const P = joints(h); let m = 9; for (let j = i; j < 3; j++) m = Math.min(m, link(P, 2, TR, j)); if (m < EPS) { h.th[i] = old; go[i] = 0; }
+    }
+    return { o, h };
   }
 
-  /* ---- scene line segments ---- */
-  const SCENE = (() => {
-    const L = [];
-    const rect = (x0, x1, z0, z1, y) => { L.push([[x0, y, z0], [x1, y, z0]], [[x1, y, z0], [x1, y, z1]], [[x1, y, z1], [x0, y, z1]], [[x0, y, z1], [x0, y, z0]]); };
-    rect(-0.31, -0.03, -0.13, 0.13, 0);
-    rect(-0.29, -0.05, -0.11, 0.11, -0.05);
-    for (const [x, z] of [[-0.31, -0.13], [-0.03, -0.13], [-0.03, 0.13], [-0.31, 0.13]]) L.push([[x, 0, z], [x + (x < -0.1 ? 0.02 : -0.02), -0.05, z + (z < 0 ? 0.02 : -0.02)]]);
-    rect(0.10, 0.31, -0.23, -0.05, 0.035);
-    for (const [x, z] of [[0.10, -0.23], [0.31, -0.23], [0.31, -0.05], [0.10, -0.05]]) L.push([[x, 0, z], [x, 0.035, z]]);
-    for (let x = 0.11; x <= 0.305; x += 0.0275) L.push([[x, 0.035, -0.23], [x, 0.11, -0.23]]);
-    L.push([[-0.62, 0, 0.32], [0.62, 0, 0.32]]);
-    return L;
+  /* ---------- layout on the bench and the timeline ---------- */
+  const A = [-0.14, 0.004, 0.0], B = [0.20, 0.035, -0.14], SPARE = [[-0.275, 0.004, -0.066], [-0.275, 0.004, 0.066]];
+  const YA = 0.50, YB = 0.10, REST = [0.215, 0.118, 0.215], REST_O = { r: 0.20, p: -0.20, y: 0.16 };
+  const HALF = 8.4, T = HALF * 2, GRAB = 3.05, DROP = 5.95;
+  const episodes = OBJECTS.map((obj, i) => {
+    const g = solve(obj), oA = { ...GRIP, y: YA }, oB = { ...GRIP, y: YB };
+    const wrist = (P, o) => V.sub(V.add(P, [0, obj.hg, 0]), V.frame([0, 0, 0], frame(o, 1), g.o)), WA = wrist(A, oA), WB = wrist(B, oB), nA = frame(oA, 1).n, nB = frame(oB, 1).n;
+    const off = (W, n, k, y) => V.add(W, [-n[0] * k, y, -n[2] * k]);
+    /* hand shapes: 0 relaxed, 1 open, 2 closed on the part. s = comes to rest here */
+    const K = [
+      { t: 0.0, w: REST, o: REST_O, h: 0, s: 1 }, { t: 0.55, w: REST, o: REST_O, h: 0, s: 1 },
+      { t: 1.60, w: off(WA, nA, 0.105, 0.050), o: oA, h: 1, d: 1 }, { t: 2.10, w: off(WA, nA, 0.055, 0.012), o: oA, h: 1 },
+      { t: 2.60, w: WA, o: oA, h: 1, s: 1 }, { t: GRAB, w: WA, o: oA, h: 2, s: 1 },
+      { t: 3.60, w: off(WA, nA, 0, 0.055), o: oA, h: 2 }, { t: 4.45, w: V.add(V.lerp(WA, WB, 0.5), [0, 0.150, 0.02]), o: { ...GRIP, y: (YA + YB) / 2 }, h: 2 },
+      { t: 5.35, w: off(WB, nB, 0, 0.060), o: oB, h: 2 }, { t: DROP - 0.02, w: WB, o: oB, h: 2, s: 1 }, { t: DROP, w: WB, o: oB, h: 2, s: 1 },
+      { t: 6.40, w: WB, o: oB, h: 1, s: 1 }, { t: 6.75, w: off(WB, nB, 0.052, 0.004), o: oB, h: 1 }, { t: 7.05, w: off(WB, nB, 0.102, 0.026), o: oB, h: 1, d: -1 }, { t: 7.50, w: V.add(off(WB, nB, 0.098, 0.056), [0, 0, 0.110]), o: { r: 1.05, p: -0.10, y: YB }, h: 1 },
+      { t: 8.15, w: REST, o: REST_O, h: 0, s: 1 }, { t: HALF, w: REST, o: REST_O, h: 0, s: 1 }
+    ];
+    /* smooth pass through the way points: slopes from the neighbours, zero where the hand rests. d: 1 aims at the next point, -1 comes straight from the last */
+    const ch = (k) => [k.w[0], k.w[1], k.w[2], k.o.r, k.o.p, k.o.y];
+    K.forEach((k, j) => { k.v = ch(k); const a = K[j - (k.d === 1 ? 0 : 1)], b = K[j + (k.d === -1 ? 0 : 1)]; k.m = k.s ? [0, 0, 0, 0, 0, 0] : ch(b).map((x, c) => (x - ch(a)[c]) / (b.t - a.t)); });
+    return { i, obj, K, grip: g, shapes: [REST_H, OPEN_H, g.h] };
+  });
+  const C = (Math.PI * 2) / T; // every small sway repeats with the loop
+  const fold = (t) => { t = ((t % T) + T) % T; return t < HALF ? t : T - t; };
+
+  function sample(ep, x) {
+    const K = ep.K; let i = 0; while (i < K.length - 2 && x >= K[i + 1].t) i++;
+    const a = K[i], b = K[i + 1], D = b.t - a.t, s = clamp((x - a.t) / D, 0, 1), s2 = s * s, s3 = s2 * s, h0 = 2 * s3 - 3 * s2 + 1, h1 = (s3 - 2 * s2 + s) * D, h2 = 3 * s2 - 2 * s3, h3 = (s3 - s2) * D;
+    const c = a.v.map((p, k) => p * h0 + a.m[k] * h1 + b.v[k] * h2 + b.m[k] * h3), e = s * s * (3 - 2 * s);
+    return { w: [c[0], c[1], c[2]], o: { r: c[3], p: c[4], y: c[5] }, a: a.h, b: b.h, e };
+  }
+
+  /* left hand: flat on the bench beside the tray; its height is set so that it just touches */
+  const LEFT = (() => {
+    const f = frame({ r: 0.10, p: 0.02, y: 0.10 }, -1), J = joints(FLAT_H); let lo = 9;
+    J.forEach((l, i) => { const k = i < 6 ? -1 : ((i - 6) / 5) | 0, j = (i - 6) % 5, r = i === 1 || i === 2 ? 0.0178 : i < 6 ? TR[Math.max(0, i - 2)] : j < 2 ? 0.0145 : FR[k][j - 1] * 1.06; lo = Math.min(lo, V.frame([0, 0, 0], f, l)[1] - r); });
+    for (const x of [0.002, 0.034, 0.066]) lo = Math.min(lo, V.frame([0, 0, 0], f, [x, -0.030, 0.012])[1] - 0.0145);
+    const w = [-0.415, -lo + 0.001, 0.19]; return { f, P: J.map((l) => V.frame(w, f, l)) };
   })();
 
-  // Precomputed wrist / index-tip paths per episode for trails
-  function path(ep, n, which) {
-    const out = [];
-    for (let i = 0; i <= n; i++) { const p = pose(ep, (i / n) * T); out.push(which === 'tip' ? p.R[10] : p.R[1]); }
-    return out;
+  function pose(ep, t) {
+    const x = fold(t), s = sample(ep, x), obj = ep.obj;
+    /* a slight natural sway, none while the hand is near a surface */
+    const near = Math.min(Math.abs(x - 2.6) - 0.7, Math.abs(x - 6.15) - 0.75), k = clamp(near / 0.5, 0, 1) * 0.0016, wR = V.add(s.w, [Math.sin(t * C * 6) * k, Math.sin(t * C * 7 + 1) * k, Math.sin(t * C * 5 + 2) * k]);
+    const fR = frame(s.o, 1), h = blendH(ep.shapes[s.a], ep.shapes[s.b], s.e), R = joints(h).map((l) => V.frame(wR, fR, l));
+    const held = x > GRAB && x < DROP, tcp = V.frame(wR, fR, ep.grip.o), base = held ? V.sub(tcp, [0, obj.hg, 0]) : x <= GRAB ? A : B;
+    const close = s.a === 2 ? (s.b === 2 ? 1 : 1 - s.e) : s.b === 2 ? s.e : 0;
+    /* gaze leads the hand a little */
+    const go = sample(ep, fold(t + 0.35)).w, gz = V.lerp(go, [-0.02, 0, 0.0], 0.35), hp = [0.02 + go[0] * 0.08, 0.60 + 0.003 * Math.sin(t * C * 5), 0.40 + 0.005 * Math.sin(t * C * 2)];
+    return { t, x, R, L: LEFT.P, fR, fL: LEFT.f, wR, close, tcp, contact: held, head: { p: hp, f: V.norm(V.sub(gz, hp)) }, obj: { k: obj.k, r: obj.r, base, yaw: held ? s.o.y : x <= GRAB ? YA : YB } };
   }
 
-  VX.sim = { T, JOINTS, BONES, PALM_LINKS, TIPS, OBJECTS, episodes, pose, path, SCENE, handFrame, handLocal, A, B, sampleK, wrapT };
+  VX.sim = { T, HALF, BONES, episodes, pose, FR, TR, A, B, SPARE, YA };
 })();
