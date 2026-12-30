@@ -4,65 +4,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vertex · Custom training data for robotics</title>
-<meta name="description" content="Vertex produces custom training data for robotics companies and research labs, using film-grade studios, a global manufacturer network and capture lines built per project.">
+<meta name="description" content="Vertex produces custom training data for robotics companies and research labs, with access to film-grade studios worldwide, a global manufacturer network and capture lines built per project.">
 <meta name="theme-color" content="#050505">
 <link rel="canonical" href="https://vertex.dropletlabs.xyz/">
 <meta property="og:site_name" content="Vertex">
 <meta property="og:title" content="Vertex · Custom training data for robotics">
-<meta property="og:description" content="Vertex produces custom training data for robotics companies and research labs, using film-grade studios, a global manufacturer network and capture lines built per project.">
+<meta property="og:description" content="Vertex produces custom training data for robotics companies and research labs, with access to film-grade studios worldwide, a global manufacturer network and capture lines built per project.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vertex.dropletlabs.xyz/">
 <meta property="og:image" content="https://vertex.dropletlabs.xyz/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
+<link rel="preload" href="assets/fonts/vertex-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-page="home">
 <header class="nav" id="nav"></header>
 <main id="top">
 
-<div id="acts">
-  <canvas id="film" aria-hidden="true"></canvas>
-
-  <section class="act a0"><div class="act-in wrap"><div class="act-t">
-    <h1 data-lines="hero.title"></h1>
-    <p class="lede" data-t="hero.sub"></p>
-    <p class="cta"><a class="btn" href="work.html" data-t="hero.cta1"></a><a class="btn line" href="#studio" data-t="hero.cta2"></a></p>
-  </div></div></section>
-
-  <section class="act a1" id="studio"><div class="act-in wrap"><div class="act-t">
-    <h2 data-t="studio.title"></h2>
-    <p class="lede" data-t="studio.body"></p>
-    <div class="ctl" id="studioCtl" data-ctl="studio.groups"></div>
-  </div></div></section>
-
-  <section class="act a2" id="network"><div class="act-in wrap"><div class="act-t">
-    <h2 data-t="network.title"></h2>
-    <p class="lede" data-t="network.body"></p>
-  </div></div></section>
-
-  <section class="act a3" id="line"><div class="act-in wrap"><div class="act-t">
-    <h2 data-t="line.title"></h2>
-    <p class="lede" data-t="line.body"></p>
-  </div></div></section>
+<div class="story" id="story">
+  <div class="stage">
+    <canvas id="film" aria-hidden="true"></canvas>
+    <div class="strip">
+      <div class="who" id="who" data-s="0"><span class="on" data-t="hero.who.0"></span><span data-t="hero.who.1"></span></div>
+      <div class="pick" id="studioCtl" data-s="1" hidden><button type="button" data-k="line" data-t="studio.sets.0"></button><button type="button" data-k="kitchen" data-t="studio.sets.1"></button><button type="button" data-k="depot" data-t="studio.sets.2"></button></div>
+      <p class="note" data-t="note"></p>
+    </div>
+  </div>
+  <div class="steps">
+    <section class="step first">
+      <h1 data-lines="hero.title"></h1>
+      <p class="lede" data-t="hero.sub"></p>
+      <p class="cta"><a class="btn" href="work.html" data-t="hero.cta1"></a><a class="btn line" href="#studio" data-t="hero.cta2"></a></p>
+    </section>
+    <section class="step" id="studio"><h2 data-t="studio.title"></h2><p class="lede" data-t="studio.body"></p></section>
+    <section class="step" id="network"><h2 data-t="network.title"></h2><p class="lede" data-t="network.body"></p></section>
+    <section class="step" id="line"><h2 data-t="line.title"></h2><p class="lede" data-t="line.body"></p></section>
+  </div>
 </div>
 
-<div class="after">
-  <section class="sec wrap">
-    <h2 data-t="services.title"></h2>
-    <nav class="services" id="services"></nav>
-  </section>
+<section class="sec wrap">
+  <h2 data-t="services.title"></h2>
+  <nav class="cards" id="services"></nav>
+</section>
 
-  <section class="meet" id="contact">
-    <canvas class="beams" id="beams" aria-hidden="true"></canvas>
-    <div class="meet-t"><h2 data-t="contact.title"></h2><p class="lede" data-t="contact.body"></p></div>
-    <p class="cta"><a class="btn big" href="work.html" data-t="contact.cta"></a></p>
-    <p class="other"><a class="js-invest" href="#" data-t="contact.other"></a><a class="js-mail" href="#"></a></p>
-  </section>
-</div>
+<section class="sec wrap split" id="vision">
+  <h2 data-t="vision.title"></h2>
+  <div class="words"><p data-t="vision.body.0"></p><p data-t="vision.body.1"></p><a href="https://dropletlabs.xyz" target="_blank" rel="noopener" data-t="vision.link"></a></div>
+</section>
+
+<section class="meet" id="contact">
+  <canvas class="beams" id="beams" aria-hidden="true"></canvas>
+  <h2 data-t="contact.title"></h2>
+  <p class="lede" data-t="contact.body"></p>
+  <p class="cta"><a class="btn big" href="work.html" data-t="contact.cta"></a></p>
+  <p class="other"><a class="js-invest" href="#" data-t="contact.other"></a><a class="js-mail" href="#"></a></p>
+</section>
 </main>
 <footer id="foot"></footer>
 <script src="content.js"></script>

@@ -12,7 +12,7 @@
   const M = {
     skin: { c: [0.62, 0.60, 0.58], r: 0.55, id: 1 }, skinL: { c: [0.62, 0.60, 0.58], r: 0.55, id: 2 },
     cloth: { c: [0.045, 0.047, 0.052], r: 0.9, id: 5 }, cloth2: { c: [0.12, 0.125, 0.135], r: 0.9, id: 5 },
-    shell: { c: [0.58, 0.58, 0.57], r: 0.38, id: 1 }, joint: { c: [0.05, 0.05, 0.055], r: 0.35, id: 1, m: 0.2 }, steel: { c: [0.55, 0.56, 0.58], r: 0.3, id: 1, m: 0.9 },
+    shell: { c: [0.58, 0.58, 0.57], r: 0.38, id: 1 }, joint: { c: [0.05, 0.05, 0.055], r: 0.35, id: 1, m: 0.2 }, dark: { c: [0.15, 0.16, 0.19], r: 0.34, id: 1, m: 0.45 }, bright: { c: [0.66, 0.68, 0.72], r: 0.28, id: 1, m: 0.6 }, steel: { c: [0.55, 0.56, 0.58], r: 0.3, id: 1, m: 0.9 },
     part: { c: [0.72, 0.72, 0.72], r: 0.32, id: 3, m: 0.75 }, partD: { c: [0.10, 0.10, 0.11], r: 0.4, id: 3, m: 0.3 }, carton: { c: [0.46, 0.35, 0.24], r: 0.85, id: 3 }, glass: { c: [0.5, 0.55, 0.55], r: 0.12, id: 3, m: 0.3 },
     fix: { c: [0.16, 0.165, 0.18], r: 0.42, id: 4, m: 0.5 }, tray: { c: [0.10, 0.105, 0.12], r: 0.6, id: 4 },
     bench: { c: [0.23, 0.235, 0.24], r: 0.46, id: 5 }, leg: { c: [0.07, 0.07, 0.075], r: 0.45, id: 5, m: 0.4 },
@@ -83,17 +83,17 @@
   }
 
   /* ---------- robot end effectors and arm ---------- */
-  function dexHand(G, P, fr, m) {
-    m = m || M.shell; const side = fr.v, n = fr.n, u = fr.u;
+  function dexHand(G, P, fr, m, j) {
+    m = m || M.shell; j = j || M.joint; const side = fr.v, n = fr.n, u = fr.u;
     const at = (a, b, c) => V.frame(P[1], fr, [a, b, c]);
     G.box(at(0.050, -0.002, -0.004), [0.040, 0.037, 0.013], Q.frame(u, side, V.cross(u, side)), 0.006, m);
-    G.box(at(0.050, -0.002, 0.011), [0.034, 0.030, 0.007], Q.frame(u, side, V.cross(u, side)), 0.004, M.joint);
-    G.cap(at(-0.050, 0, -0.002), at(0.012, 0, -0.002), 0.027, 0.027, m, 0.12); G.cap(at(-0.056, 0, -0.002), at(-0.050, 0, -0.002), 0.030, 0.030, M.joint, 0.1);
+    G.box(at(0.050, -0.002, 0.011), [0.034, 0.030, 0.007], Q.frame(u, side, V.cross(u, side)), 0.004, j);
+    G.cap(at(-0.050, 0, -0.002), at(0.012, 0, -0.002), 0.027, 0.027, m, 0.12); G.cap(at(-0.056, 0, -0.002), at(-0.050, 0, -0.002), 0.030, 0.030, j, 0.1);
     const link = (a, b, w, t, last, ax) => {
       const d = V.sub(b, a), L = V.len(d), x = V.mul(d, 1 / L); let y = V.norm(V.sub(ax, V.mul(x, V.dot(ax, x)))); const z = V.cross(x, y);
       G.box(V.lerp(a, b, 0.5), [L * 0.5 - (last ? 0.002 : 0.0045), w, t], Q.frame(x, y, z), Math.min(w, t) * 0.55, m);
-      G.cap(V.add(a, V.mul(y, -w * 1.06)), V.add(a, V.mul(y, w * 1.06)), t * 1.02, t * 1.02, M.joint, 0.12);
-      if (last) G.cap(V.lerp(a, b, 0.72), V.add(b, V.mul(x, 0.004)), t * 0.98, t * 0.80, M.joint);
+      G.cap(V.add(a, V.mul(y, -w * 1.06)), V.add(a, V.mul(y, w * 1.06)), t * 1.02, t * 1.02, j, 0.12);
+      if (last) G.cap(V.lerp(a, b, 0.72), V.add(b, V.mul(x, 0.004)), t * 0.98, t * 0.80, j);
     };
     for (let f = 0; f < 4; f++) { const b = 6 + f * 5, w = 0.0088 - (f === 3 ? 0.0012 : 0); link(P[b + 1], P[b + 2], w, 0.0088, 0, side); link(P[b + 2], P[b + 3], w * 0.95, 0.0080, 0, side); link(P[b + 3], P[b + 4], w * 0.9, 0.0072, 1, side); }
     const ta = V.norm(V.cross(V.sub(P[3], P[2]), V.sub(P[4], P[3]))), tx = V.len(ta) > 0.5 ? ta : side;
@@ -246,15 +246,16 @@
   }
 
   /* humanoid upper body that repeats the operator's motion */
-  function humanoid(G, p) {
-    const m = M.shell, j = M.joint, z = 0.62;
-    dexHand(G, p.R, p.fR, m); dexHand(G, p.L, p.fL, m);
+  function humanoid(G, p, o) {
+    const m = (o && o.m) || M.shell, j = (o && o.j) || M.joint, z = 0.62;
+    dexHand(G, p.R, p.fR, m, j); dexHand(G, p.L, p.fL, m, j);
     [[p.R, p.fR, SH[0], 1], [p.L, p.fL, SH[1], -1]].forEach(([P, fr, sh, sd]) => {
       const w = V.add(P[1], V.mul(fr.u, -0.058)), e = elbow(sh, w, 0.30, 0.26, [sd * 0.55, -1, 0.15]), d = V.norm(V.sub(e, w)), k = V.norm(V.sub(sh, e)), ax = V.norm(V.cross(d, k));
       G.cap(w, V.lerp(w, e, 0.86), 0.030, 0.042, m, 0.3); G.cap(V.lerp(w, e, 0.10), V.lerp(w, e, 0.16), 0.034, 0.035, j, 0.1);
       G.cap(V.add(e, V.mul(ax, -0.046)), V.add(e, V.mul(ax, 0.046)), 0.045, 0.045, j, 0.2); G.cap(V.lerp(e, sh, 0.16), V.lerp(e, sh, 0.84), 0.043, 0.054, m, 0.4);
       G.cap(V.add(sh, [-0.055 * sd, 0, 0]), V.add(sh, [0.040 * sd, 0, 0]), 0.066, 0.064, m, 0.5); G.cap(V.add(sh, [0.040 * sd, 0, 0]), V.add(sh, [0.050 * sd, 0, 0]), 0.046, 0.044, j, 0.1);
     });
+    if (o && o.body === false) return;
     G.box([0, 0.26, z], [0.135, 0.150, 0.095], null, 0.045, m); G.box([0, 0.285, z - 0.094], [0.070, 0.050, 0.008], null, 0.006, j); G.cap([0, 0.12, z], [0, -0.02, z], 0.075, 0.085, j, 0.3); G.box([0, -0.08, z], [0.125, 0.065, 0.085], null, 0.035, m);
     G.cap([0, 0.40, z - 0.01], [0, 0.47, z - 0.02], 0.038, 0.038, j, 0.2);
     G.cap([0, 0.53, z - 0.035], [0, 0.585, z - 0.035], 0.078, 0.082, m); G.box([0, 0.552, z - 0.098], [0.062, 0.030, 0.022], null, 0.018, M.gear); G.box([0, 0.552, z - 0.119], [0.040, 0.0028, 0.002], null, 0.001, glow(COOL, 5));

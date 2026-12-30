@@ -56,9 +56,14 @@
   void main(){vec3 P,N;solid(P,N);vP=P;vN=N;vC=iC;vD=iD;gl_Position=uVP*vec4(P,1.);}`;
   const DVS = (g) => H + g + `uniform mat4 uVP;void main(){vec3 P,N;solid(P,N);gl_Position=uVP*vec4(P,1.);}`;
   const DFS = H + 'void main(){}';
+  /* scan plane: things tagged 1 stand on one side of the plane x = uScan.x, things tagged 2 on the other */
+  const CUT = `uniform vec4 uScan;bool gone(float id,float x){float t=floor(id/32.+.001);return t>.5&&(t<1.5?x>uScan.x:x<uScan.x);}`;
+  const DVX = (g) => H + g + `uniform mat4 uVP;out float vX;flat out float vI;void main(){vec3 P,N;solid(P,N);vX=P.x;vI=iD.z;gl_Position=uVP*vec4(P,1.);}`;
+  const DFX = H + CUT + 'in float vX;flat in float vI;void main(){if(gone(vI,vX))discard;}';
   const NOISE = `float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`;
   const MAXL = 40;
-  const FS = H + NOISE + `in vec3 vP;in vec3 vN;flat in vec4 vC;flat in vec4 vD;out vec4 o;
+  const FS = (scan) => H + NOISE + (scan ? '\n#define SCAN\n' + CUT : '') + `
+  in vec3 vP;in vec3 vN;flat in vec4 vC;flat in vec4 vD;out vec4 o;
   uniform vec3 uEye;uniform vec3 uLp[2];uniform vec3 uLd[2];uniform vec3 uLc[2];uniform vec4 uLa[2];uniform mat4 uLm[2];
   uniform highp sampler2DShadow uS0;uniform highp sampler2DShadow uS1;
   uniform int uNg;uniform vec4 uGp[${MAXL}];uniform vec2 uGi[${MAXL}];uniform vec4 uQp[${MAXL}];uniform vec4 uQc[${MAXL}];uniform vec3 uAmb;uniform vec2 uFog;
@@ -68,12 +73,20 @@
   vec3 brdf(vec3 N,vec3 E,vec3 L,vec3 alb,float ro,float me){float nl=max(dot(N,L),0.);if(nl<=0.)return vec3(0);vec3 Hh=normalize(L+E+1e-5);float nh=max(dot(N,Hh),0.),nv=max(dot(N,E),.02),vh=clamp(dot(E,Hh),0.,1.);
     float a=ro*ro,a2=a*a,d=nh*nh*(a2-1.)+1.;float D=a2/(3.1416*d*d);float k=(ro+1.)*(ro+1.)/8.;float G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.);
     vec3 F0=mix(vec3(.04),alb,me);vec3 F=F0+(1.-F0)*pow(max(1.-vh,0.),5.);return (alb*(1.-me)+D*G*F)*nl;}
-  void main(){vec3 N=normalize(vN),E=normalize(uEye-vP);vec3 alb=vC.rgb;float ro=vC.a,em=vD.y,me=vD.w;vec3 c=alb*uAmb*(.6+.4*N.y);
+  void main(){
+  #ifdef SCAN
+    if(gone(vD.z,vP.x))discard;
+  #endif
+    vec3 N=normalize(vN),E=normalize(uEye-vP);vec3 alb=vC.rgb;float ro=vC.a,em=vD.y,me=vD.w;vec3 c=alb*uAmb*(.6+.4*N.y);
     for(int i=0;i<2;i++){if(uLa[i].x>1.5)continue;vec3 L=uLp[i]-vP;float d2=dot(L,L);L/=sqrt(d2);float k=smoothstep(uLa[i].x,uLa[i].y,dot(-L,uLd[i]));
       if(k>0.){k*=sh(i,vP,N)/d2;c+=uLc[i]*k*brdf(N,E,L,alb,ro,me);}}
     for(int g=0;g<uNg;g++){vec3 q=uGp[g].xyz-vP;if(dot(q,q)>uGp[g].w)continue;int e=int(uGi[g].y);for(int i=int(uGi[g].x);i<e;i++){vec3 L=uQp[i].xyz-vP;float d2=dot(L,L),R=uQp[i].w;if(d2>R*R)continue;L/=sqrt(d2);float k=smoothstep(uQc[i].w,min(uQc[i].w+.10,1.),L.y);if(k<=0.)continue;
       float w=1.-d2/(R*R);c+=uQc[i].rgb*k*w*w/(d2+.15)*brdf(N,E,L,alb,ro,me);}}
-    c+=alb*em;float z=length(uEye-vP);c*=exp(-max(z-uFog.y,0.)*uFog.x);if(!(c.r+c.g+c.b<1e6))c=vec3(0);o=vec4(clamp(c,0.,60.),1.);}`;
+    c+=alb*em;
+  #ifdef SCAN
+    if(uScan.y>0.){float q=vP.x-uScan.x,tg=step(32.,vD.z);c+=vec3(.80,.90,1.)*uScan.y*smoothstep(-.05,-.02,vP.y)*(exp(-q*q*9e4)*(.35+1.5*tg)+tg*step(0.,q)*exp(-q*16.)*.5*pow(.5+.5*cos(q*900.),6.));}
+  #endif
+    float z=length(uEye-vP);c*=exp(-max(z-uFog.y,0.)*uFog.x);if(!(c.r+c.g+c.b<1e6))c=vec3(0);o=vec4(clamp(c,0.,60.),1.);}`;
   const AFS = H + `in vec3 vP;in vec3 vN;flat in vec4 vC;flat in vec4 vD;out vec4 o;void main(){o=vec4(vD.z/255.,normalize(vN)*.5+.5);}`;
   const QVS = H + `layout(location=0) in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0,1);}`;
   const RAY = `uniform vec3 uEye,uF,uR,uU;uniform vec4 uT;uniform vec2 uNF;uniform sampler2D uDepth;
@@ -94,7 +107,7 @@
     o=vec4(sum*uHaze,1.);}`;
   const BLUR = H + `in vec2 v;out vec4 o;uniform sampler2D uA;uniform vec2 uD;void main(){vec3 c=texture(uA,v).rgb*.227;c+=(texture(uA,v+uD*1.385).rgb+texture(uA,v-uD*1.385).rgb)*.316;c+=(texture(uA,v+uD*3.231).rgb+texture(uA,v-uD*3.231).rgb)*.0702;o=vec4(c,1.);}`;
   const BRIGHT = H + `in vec2 v;out vec4 o;uniform sampler2D uA,uB;void main(){vec3 c=texture(uA,v).rgb+texture(uB,v).rgb*.4;float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(.7,2.4,l)*min(1.,6./max(l,.001)),1.);}`;
-  const FIN = H + RAY + `in vec2 v;out vec4 o;uniform sampler2D uA,uV,uG,uX;uniform float uExp,uSeed,uGrain,uFade;uniform vec4 uCut;uniform int uBands;uniform vec2 uZ;
+  const FIN = H + RAY + `in vec2 v;out vec4 o;uniform sampler2D uA,uV,uG,uX;uniform float uExp,uSeed,uGrain,uFade;uniform vec4 uCut;uniform int uBands;uniform vec2 uZ;uniform vec4 uEdge;
   float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   vec3 tone(vec3 x){x*=uExp;vec3 a=x*(2.51*x+.03),b=x*(2.43*x+.59)+.14;return clamp(a/b,0.,1.);}
   vec3 pal(float i){return i<.5?vec3(.03,.03,.034):i<1.5?vec3(1.,.66,.38):i<2.5?vec3(.46,.62,1.):i<3.5?vec3(1.,1.,1.):i<4.5?vec3(.60,.42,.28):i<5.5?vec3(.13,.14,.17):i<6.5?vec3(.07,.075,.09):i<7.5?vec3(.36,.25,.17):i<8.5?vec3(.19,.28,.48):vec3(.10,.11,.13);}
@@ -103,7 +116,13 @@
       if(v.x>uCut.z){c=vec3(dot(c,vec3(.3,.6,.1)))*.34;}
       else if(v.x>uCut.y){float s=.62+.38*max(dot(n,normalize(vec3(-.3,.8,.5))),0.);c=pal(id)*s;}
       else if(v.x>uCut.x){float k=clamp((z-uZ.x)/(uZ.y-uZ.x),0.,1.);k=pow(1.-k,1.35);c=vec3(k*.96+.02);}}
-    vec2 q=v-.5;c*=1.-.32*dot(q,q)*2.;float g=(h(gl_FragCoord.xy+uSeed)-.5);c+=g*uGrain*(1.-.6*c);o=vec4(c*uFade,1.);}`;
+    vec2 q=v-.5;c*=1.-.32*dot(q,q)*2.;float g=(h(gl_FragCoord.xy+uSeed)-.5);c+=g*uGrain*(1.-.6*c);
+    vec4 e=smoothstep(vec4(0),max(uEdge,1e-4),vec4(v.x,1.-v.x,1.-v.y,v.y));o=vec4(mix(vec3(.0196),c,e.x*e.y*e.z*e.w)*uFade,1.);}`;
+  /* fine lines drawn over the finished picture, in css pixels */
+  const INKV = H + `layout(location=1) in vec4 iA;layout(location=2) in vec4 iB;layout(location=3) in vec4 iC;uniform vec2 uSz;out vec2 vQ;flat out vec4 vA;flat out vec4 vB;flat out vec4 vC;
+  void main(){vec2 a=iA.xy,b=iA.zw,d=b-a;float L=length(d),w=iB.x+1.5;d=L>1e-4?d/L:vec2(1,0);vec2 n=vec2(-d.y,d.x);vec2 c=vec2((gl_VertexID&1)==0?-1.:1.,(gl_VertexID&2)==0?-1.:1.);
+    vec2 p=(c.x<0.?a:b)+d*c.x*w+n*c.y*w;vQ=p;vA=iA;vB=iB;vC=iC;gl_Position=vec4(p.x/uSz.x*2.-1.,1.-p.y/uSz.y*2.,0.,1.);}`;
+  const INKF = H + `in vec2 vQ;flat in vec4 vA;flat in vec4 vB;flat in vec4 vC;uniform float uK;out vec4 o;void main(){vec2 p=vQ-vA.xy,d=vA.zw-vA.xy;float h=clamp(dot(p,d)/max(dot(d,d),1e-6),0.,1.);float q=length(p-d*h)-vB.x;float k=clamp(.5-q*uK,0.,1.)*vC.a;o=vec4(vC.rgb*k,k);}`;
   const BV = H + `layout(location=0) in vec4 aV;layout(location=1) in vec4 iA;layout(location=2) in vec4 iB;layout(location=3) in vec4 iC;uniform mat4 uVP;out vec3 vP;out vec3 vN;out float vT;flat out vec4 vC;
   void main(){vec3 ax=iB.xyz-iA.xyz;ax=normalize(ax);vec3 t=abs(ax.y)<.98?normalize(cross(ax,vec3(0,1,0))):vec3(1,0,0);t=normalize(t-ax*dot(t,ax));vec3 b=cross(ax,t);vec3 rad=t*cos(aV.w)+b*sin(aV.w);
     vP=mix(iA.xyz,iB.xyz,aV.x)+rad*mix(iA.w,iB.w,aV.x);vN=rad;vT=aV.x;vC=iC;gl_Position=uVP*vec4(vP,1.);}`;
@@ -153,12 +172,13 @@
       return p;
     }
     const U = (p, n) => (n in p.u ? p.u[n] : (p.u[n] = gl.getUniformLocation(p, n)));
-    const P = { capD: prog(DVS(CAPV), DFS), boxD: prog(DVS(BOXV), DFS), cap: prog(VS(CAPV), FS), box: prog(VS(BOXV), FS), vol: prog(QVS, VOL), blur: prog(QVS, BLUR), bright: prog(QVS, BRIGHT), fin: prog(QVS, FIN), beam: prog(BV, BF) };
+    const P = { capD: prog(DVS(CAPV), DFS), boxD: prog(DVS(BOXV), DFS), cap: prog(VS(CAPV), FS()), box: prog(VS(BOXV), FS()), ink: prog(INKV, INKF), vol: prog(QVS, VOL), blur: prog(QVS, BLUR), bright: prog(QVS, BRIGHT), fin: prog(QVS, FIN), beam: prog(BV, BF) };
+    if (opt.scan) { P.capDS = prog(DVX(CAPV), DFX); P.boxDS = prog(DVX(BOXV), DFX); P.capS = prog(VS(CAPV), FS(1)); P.boxS = prog(VS(BOXV), FS(1)); } // only used while the scan runs: cutting pixels away costs the early depth test
     if (opt.layers) { P.capA = prog(VS(CAPV), AFS); P.boxA = prog(VS(BOXV), AFS); }
     for (const k in P) if (!gl.getProgramParameter(P[k], gl.LINK_STATUS)) { console.error('gl', k, gl.getProgramInfoLog(P[k]), gl.getShaderInfoLog(P[k]['s' + gl.VERTEX_SHADER]), gl.getShaderInfoLog(P[k]['s' + gl.FRAGMENT_SHADER])); return null; }
 
     /* instance buffers */
-    const MC = opt.maxCap || 5200, MB = opt.maxBox || 2600, MM = 80;
+    const MC = opt.maxCap || 5200, MB = opt.maxBox || 2600, MM = 80, MI = 400;
     const capD = new Float32Array(MC * 16), boxD = new Float32Array(MB * 20), beamD = new Float32Array(MM * 12);
     let nc = 0, nb = 0, nm = 0;
     const D = Math.PI / 180;
@@ -193,6 +213,7 @@
       send(LS.near); send(LS.far); send(LS.box); for (let k = 0; k < 2; k++) { send(LS.sc[k]); send(LS.sb[k]); }
     }
     const bm = setup(capMesh(28, [0]), beamD, 12, [1, 2, 3], g4);
+    const inkD = new Float32Array(MI * 12), im = setup(cube, inkD, 12, [1, 2, 3], () => {}); let ni = 0;
     const quad = gl.createVertexArray(); gl.bindVertexArray(quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
 
@@ -216,24 +237,26 @@
       if (opt.layers) { R.x = tex(w, h, gl.RGBA8, 0, 0, gl.NEAREST); R.xd = tex(w, h, gl.DEPTH_COMPONENT24, 0, 0, gl.NEAREST); R.Fx = fbo(R.x, R.xd); R.t.push(R.x, R.xd); R.f.push(R.Fx); }
     }
 
-    const S = { gl, cv, lamps: [], q: 1 };
-    S.begin = () => { nc = nb = nm = 0; S.lamps.length = 0; };
+    const S = { gl, cv, lamps: [], q: 1, tag: 0 };
+    S.begin = () => { nc = nb = nm = ni = 0; S.tag = 0; S.lamps.length = 0; };
     /* m: { c:[r,g,b], r:roughness, m:metal, e:emission, id } ; flat 0 = disc end, 1 = round end */
     S.cap = (a, b, ra, rb, m, flat) => {
       if (nc >= MC) return; const o = nc++ * 16, d = capD;
       d[o] = a[0]; d[o + 1] = a[1]; d[o + 2] = a[2]; d[o + 3] = ra; d[o + 4] = b[0]; d[o + 5] = b[1]; d[o + 6] = b[2]; d[o + 7] = rb;
-      d[o + 8] = m.c[0]; d[o + 9] = m.c[1]; d[o + 10] = m.c[2]; d[o + 11] = m.r; d[o + 12] = flat == null ? 1 : flat; d[o + 13] = m.e || 0; d[o + 14] = m.id || 0; d[o + 15] = m.m || 0;
+      d[o + 8] = m.c[0]; d[o + 9] = m.c[1]; d[o + 10] = m.c[2]; d[o + 11] = m.r; d[o + 12] = flat == null ? 1 : flat; d[o + 13] = m.e || 0; d[o + 14] = (m.id || 0) + 32 * S.tag; d[o + 15] = m.m || 0;
     };
     S.box = (c, h, q, r, m) => {
       if (nb >= MB) return; const o = nb++ * 20, d = boxD; q = q || Q.id;
       d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = r; d[o + 4] = h[0]; d[o + 5] = h[1]; d[o + 6] = h[2]; d[o + 7] = 0;
       d[o + 8] = q[0]; d[o + 9] = q[1]; d[o + 10] = q[2]; d[o + 11] = q[3];
-      d[o + 12] = m.c[0]; d[o + 13] = m.c[1]; d[o + 14] = m.c[2]; d[o + 15] = m.r; d[o + 16] = 0; d[o + 17] = m.e || 0; d[o + 18] = m.id || 0; d[o + 19] = m.m || 0;
+      d[o + 12] = m.c[0]; d[o + 13] = m.c[1]; d[o + 14] = m.c[2]; d[o + 15] = m.r; d[o + 16] = 0; d[o + 17] = m.e || 0; d[o + 18] = (m.id || 0) + 32 * S.tag; d[o + 19] = m.m || 0;
     };
     S.beam = (a, b, ra, rb, col, k) => {
       if (nm >= MM || k <= 0.001) return; const o = nm++ * 12, d = beamD;
       d[o] = a[0]; d[o + 1] = a[1]; d[o + 2] = a[2]; d[o + 3] = ra; d[o + 4] = b[0]; d[o + 5] = b[1]; d[o + 6] = b[2]; d[o + 7] = rb; d[o + 8] = col[0]; d[o + 9] = col[1]; d[o + 10] = col[2]; d[o + 11] = k;
     };
+    /* a line (or a dot, when both ends are the same) over the picture; css pixels, colour 0..1 */
+    S.ink = (a, b, w, col, k) => { if (!a || !b || ni >= MI || k <= 0.004) return; const o = ni++ * 12, d = inkD; d[o] = a[0]; d[o + 1] = a[1]; d[o + 2] = b[0]; d[o + 3] = b[1]; d[o + 4] = w; d[o + 8] = col[0]; d[o + 9] = col[1]; d[o + 10] = col[2]; d[o + 11] = k; };
     /* a downlight without shadow: position, colour (linear), range, cosine of the cone edge */
     S.lamp = (p, col, k, range, cosOut) => { if (k > 0.002 && S.lamps.length < MAXL) S.lamps.push({ p, c: V.mul(col, k), R: range, co: cosOut == null ? 0.72 : cosOut }); };
 
@@ -252,7 +275,7 @@
         const cw = Math.max(1, cv.clientWidth), ch = Math.max(1, cv.clientHeight), k = Math.min(window.devicePixelRatio || 1, opt.dpr || 1.6, Math.sqrt((opt.px || 1.7e6) / (cw * ch))) * S.q;
         W = Math.max(8, Math.round(cw * k)); HH = Math.max(8, Math.round(ch * k));
       }
-      if (cv.width !== W || cv.height !== HH) { cv.width = W; cv.height = HH; }
+      const nt = f.tiles || 1; if (cv.width !== W * nt || cv.height !== HH) { cv.width = W * nt; cv.height = HH; }
       targets(W, HH);
       const near = f.near || 0.05, far = f.far || 60, asp = W / HH;
       // fov is vertical for wide frames, horizontal-safe for tall ones
@@ -264,6 +287,7 @@
       const cone = [0, 1].map((i) => { const l = f.lights[i]; if (!l || l.k <= 0.001) return null; const t = Math.tan(l.ang * D) * 1.04; return volume(l.p, basis(l.p, l.t), t, t, 0, 0, V.dist(l.p, l.t) * 3.2); });
       sort(volume(f.eye, B, tX, tY, sx, sy, far), cone, 26 * tY / HH);
 
+      const scan = f.scan, PD = scan ? [P.capDS, P.boxDS] : [P.capD, P.boxD], PM = scan ? [P.capS, P.boxS] : [P.cap, P.box];
       /* lights */
       const L = { p: new Float32Array(6), d: new Float32Array(6), c: new Float32Array(6), a: new Float32Array(8), m: new Float32Array(32) };
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
@@ -277,7 +301,7 @@
         L.a.set([co, ci, (l.blur || 0.0032), (l.bias || 0.004)], i * 4); L.m.set(m, i * 16);
         gl.bindFramebuffer(gl.FRAMEBUFFER, sh[i].f); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 3);
-        gl.useProgram(P.capD); gl.uniformMatrix4fv(U(P.capD, 'uVP'), false, m); show(LS.sc[i]); gl.useProgram(P.boxD); gl.uniformMatrix4fv(U(P.boxD, 'uVP'), false, m); show(LS.sb[i]); gl.disable(gl.POLYGON_OFFSET_FILL);
+        for (const [p, q] of [[PD[0], LS.sc[i]], [PD[1], LS.sb[i]]]) { gl.useProgram(p); gl.uniformMatrix4fv(U(p, 'uVP'), false, m); if (scan) gl.uniform4fv(U(p, 'uScan'), scan); show(q); } gl.disable(gl.POLYGON_OFFSET_FILL);
       }
 
       /* main */
@@ -289,12 +313,12 @@
         const a = S.lamps[i]; let e = i + 1; while (e < S.lamps.length && e - i < 4 && V.dist(a.p, S.lamps[e].p) < 3) e++;
         const c = V.mul(S.lamps.slice(i, e).reduce((q, l) => V.add(q, l.p), [0, 0, 0]), 1 / (e - i)), R = Math.max(...S.lamps.slice(i, e).map((l) => V.dist(l.p, c) + l.R)); gp.set([c[0], c[1], c[2], R * R], ng * 4); gi.set([i, e], ng * 2); ng++; i = e;
       }
-      for (const p of [P.cap, P.box]) {
+      for (const p of PM) {
         gl.useProgram(p); gl.uniformMatrix4fv(U(p, 'uVP'), false, VP); gl.uniform3fv(U(p, 'uEye'), f.eye); lightU(p, L);
         gl.uniform1i(U(p, 'uNg'), ng); if (ng) { gl.uniform4fv(U(p, 'uGp'), gp); gl.uniform2fv(U(p, 'uGi'), gi); gl.uniform4fv(U(p, 'uQp'), qp); gl.uniform4fv(U(p, 'uQc'), qc); }
-        gl.uniform3fv(U(p, 'uAmb'), f.amb || [0.006, 0.007, 0.009]); gl.uniform2fv(U(p, 'uFog'), f.fog || [0.1, 4]);
+        gl.uniform3fv(U(p, 'uAmb'), f.amb || [0.006, 0.007, 0.009]); gl.uniform2fv(U(p, 'uFog'), f.fog || [0.1, 4]); if (scan) gl.uniform4fv(U(p, 'uScan'), scan);
       }
-      solids(P.cap, P.box);
+      solids(PM[0], PM[1]);
       if (nm) {
         gl.bindBuffer(gl.ARRAY_BUFFER, bm.bb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, beamD, 0, nm * 12);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.useProgram(P.beam); gl.uniformMatrix4fv(U(P.beam, 'uVP'), false, VP); gl.uniform3fv(U(P.beam, 'uEye'), f.eye);
@@ -324,13 +348,21 @@
       if (opt.layers) { bindT(4, R.x); gl.uniform1i(U(F, 'uX'), 4); if (f.cut) { gl.uniform4f(U(F, 'uCut'), f.cut[0], f.cut[1], f.cut[2], 0); gl.uniform2f(U(F, 'uZ'), f.zr[0], f.zr[1]); } } else gl.uniform1i(U(F, 'uX'), 0);
       gl.uniform1i(U(F, 'uBands'), opt.layers && f.cut ? 1 : 0);
       gl.uniform1f(U(F, 'uExp'), f.exp == null ? 1 : f.exp); gl.uniform1f(U(F, 'uSeed'), VX.STATIC ? 3 : (Math.random() * 97) | 0); gl.uniform1f(U(F, 'uGrain'), f.grain == null ? 0.05 : f.grain); gl.uniform1f(U(F, 'uFade'), f.fade == null ? 1 : f.fade);
-      gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+      gl.uniform4fv(U(F, 'uEdge'), f.edge || [0, 0, 0, 0]);
+      if (nt > 1) for (let i = 0; i < nt; i++) { gl.viewport(i * W, 0, W, HH); gl.uniform4f(U(F, 'uCut'), i > 0 ? -1 : 2, i > 1 ? -1 : 2, i > 2 ? -1 : 2, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); } // the same moment, one layer in each tile
+      else gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (f.ink) f.ink();
+      if (ni) {
+        const w = cv.clientWidth || W, h = cv.clientHeight || HH; gl.bindBuffer(gl.ARRAY_BUFFER, im.bb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inkD, 0, ni * 12); gl.useProgram(P.ink); gl.uniform2f(U(P.ink, 'uSz'), w, h); gl.uniform1f(U(P.ink, 'uK'), W / w);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(im.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ni); gl.disable(gl.BLEND);
+      }
+      gl.bindVertexArray(null);
       for (let i = 0; i < 5; i++) bindT(i, null);
     };
     /* world point -> css pixels in this canvas */
-    S.project = (p) => {
-      const c = S.cam; if (!c) return null; const m = c.VP, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; if (w < 0.02) return null;
-      return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * 0.5 + 0.5) * cv.clientWidth, (0.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * 0.5) * cv.clientHeight, w];
+    S.project = (p, w0, h0) => {
+      const c = S.cam; if (!c) return null; const cw = w0 || cv.clientWidth, ch = h0 || cv.clientHeight; const m = c.VP, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; if (w < 0.02) return null;
+      return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * 0.5 + 0.5) * cw, (0.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * 0.5) * ch, w];
     };
     /* keep the frame rate: when frames come late, lower the internal resolution; go back up once, carefully */
     let acc = 0, cnt = 0, lastT = 0, top = 1, calm = 0;

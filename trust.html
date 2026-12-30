@@ -15,9 +15,7 @@
 <meta property="og:image" content="https://vertex.dropletlabs.xyz/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
+<link rel="preload" href="assets/fonts/vertex-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-page="trust">
@@ -25,12 +23,25 @@
 <main id="top">
 <section class="ph wrap" id="ph"></section>
 
-<section class="fig-sec wrap" id="quality">
-  <canvas id="sheet2" class="contact-sheet" data-mode="review" role="img" aria-label="Rendered takes being reviewed: rejected takes are crossed out and recorded again"></canvas>
-  <p class="note"><span data-t="quality.note"></span></p>
-  <div class="two"><h2 data-t="quality.title"></h2><ol class="stack" data-steps="quality.steps"></ol></div>
+<section class="wrap" id="quality">
+  <canvas class="takes" data-sheet="review" aria-hidden="true"></canvas>
+  <ol class="trio">
+    <li><b data-t="quality.items.0.0"></b><span data-t="quality.items.0.1"></span></li>
+    <li><b data-t="quality.items.1.0"></b><span data-t="quality.items.1.1"></span></li>
+    <li><b data-t="quality.items.2.0"></b><span data-t="quality.items.2.1"></span></li>
+  </ol>
+  <p class="note" data-t="quality.note"></p>
 </section>
-<section class="sec wrap two" id="rights"><h2 data-t="rights.title"></h2><dl class="rows" data-rows="rights.rows"></dl></section>
+
+<section class="sec wrap split" id="verdict">
+  <div><h2 data-t="verdict.title"></h2><p class="lede" data-t="verdict.body"></p></div>
+  <dl class="rows wide" data-rows="verdict.rows"></dl>
+</section>
+
+<section class="sec wrap split" id="rights">
+  <div><h2 data-t="rights.title"></h2><p class="lede" data-t="rights.body"></p></div>
+  <dl class="rows" data-rows="rights.rows"></dl>
+</section>
 <nav class="next wrap" id="next"></nav>
 </main>
 <footer id="foot"></footer>

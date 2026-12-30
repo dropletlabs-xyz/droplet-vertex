@@ -4,32 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Submit a brief · Vertex</title>
-<meta name="description" content="Submit a project brief to Vertex: robot, task, environment, viewpoint, modalities and the intended use of the data.">
+<meta name="description" content="Tell Vertex where the robot has difficulty. One sentence is enough to start, and every other item is optional.">
 <meta name="theme-color" content="#050505">
 <link rel="canonical" href="https://vertex.dropletlabs.xyz/work.html">
 <meta property="og:site_name" content="Vertex">
 <meta property="og:title" content="Submit a brief · Vertex">
-<meta property="og:description" content="Submit a project brief to Vertex: robot, task, environment, viewpoint, modalities and the intended use of the data.">
+<meta property="og:description" content="Tell Vertex where the robot has difficulty. One sentence is enough to start, and every other item is optional.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vertex.dropletlabs.xyz/work.html">
 <meta property="og:image" content="https://vertex.dropletlabs.xyz/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
+<link rel="preload" href="assets/fonts/vertex-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-page="work">
 <header class="nav" id="nav"></header>
 <main id="top">
-<section class="ph wrap" id="ph"></section>
-
-<section class="wrap" id="brief">
+<section class="wrap split brief">
+  <div id="ph"></div>
   <div class="paper">
-    <h2 class="sr" data-t="form.title"></h2>
     <div id="sheetForm"></div>
-    <p class="paper-f"><a class="btn dark" id="mailBtn" href="#" data-t="form.cta"></a><span><span data-t="form.direct"></span> <a class="js-mail" href="#"></a></span></p>
+    <div class="paper-f">
+      <p class="cta"><a class="btn dark" id="mailBtn" href="#" data-t="form.cta"></a><button class="btn edge" id="copyBtn" type="button" data-t="form.copy"></button></p>
+      <p class="say" id="formSay" role="status"></p>
+      <p><span data-t="form.how"></span> <a class="js-mail" href="#"></a></p>
+      <p data-t="form.safe"></p>
+    </div>
   </div>
 </section>
 </main>

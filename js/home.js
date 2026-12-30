@@ -1,14 +1,15 @@
-/* home.js — the home page picture: one continuous camera move, driven by scroll.
-   0 the task under two lights · 1 the studio · 2 the manufacturer network · 3 the production line. */
+/* home.js — the home page picture: one continuous camera move, driven by scroll. It stands beside the text, never under it.
+   0 a person demonstrates and a robot carries on · 1 the studio · 2 the manufacturer network · 3 the production line. */
 (function () {
   const VX = window.VX, V = VX.V, T = VX.set, SIM = VX.sim, M = T.M;
   /* ---------- the two beams over the closing section: painted once, small, and scaled up ---------- */
   const bc = document.getElementById('beams');
   function beams() {
     const w = bc.clientWidth, h = bc.clientHeight, k = 0.16; if (!w) return; bc.width = Math.round(w * k); bc.height = Math.round(h * k); const c = bc.getContext('2d'), m = w / 2, sm = w < 640, a = sm ? 150 : 230, b = sm ? 90 : 150, y0 = h - (sm ? 200 : 168), y1 = h - (sm ? 180 : 142);
+    const tx = bc.parentElement.querySelector('.lede').getBoundingClientRect().bottom - bc.getBoundingClientRect().top, q = Math.min(0.8, tx / h); // the light stays low behind the words and rises below them
     c.globalCompositeOperation = 'lighter'; c.filter = `blur(${16 * k}px)`; c.scale(k, k);
     for (const [x0, x1, col] of [[sm ? -0.08 : 0.09, sm ? 0 : 0.12, '255,190,107'], [sm ? 1 : 0.88, sm ? 1.08 : 0.91, '120,175,255']]) {
-      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgba(${col},.05)`); g.addColorStop(1, `rgba(${col},.74)`); c.fillStyle = g; c.beginPath();
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgba(${col},.05)`); g.addColorStop(q, `rgba(${col},${sm ? 0.13 : 0.3})`); g.addColorStop(Math.min(0.96, q + 0.2), `rgba(${col},.62)`); g.addColorStop(1, `rgba(${col},.74)`); c.fillStyle = g; c.beginPath();
       [[x0 * w, 0], [x1 * w, 0], [m + a, y0], [m + b, y1], [m - b, y1], [m - a, y0]].forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y))); c.fill();
     }
   }
@@ -16,23 +17,30 @@
 
   const cv = document.getElementById('film');
   if (!cv) return;
-  const S = VX.Stage(cv, { seg: 24, maxCap: 5200, maxBox: 3200 });
-  if (!S) { document.documentElement.classList.add('no-gl'); return; }
-  const acts = Array.from(document.querySelectorAll('.act'));
+  const S = VX.Stage(cv, { seg: 24, maxCap: 5200, maxBox: 3200, scan: true, px: 1.45e6 });
+  if (!S) { // no WebGL: one still picture per section
+    document.documentElement.classList.add('no-gl'); const el = Array.from(document.querySelectorAll('.step'));
+    const turn = () => { let i = 0; el.forEach((e, k) => { if (e.getBoundingClientRect().top < innerHeight * 0.5) i = k; }); cv.style.backgroundImage = `url(assets/still-${i + 1}.jpg)`; };
+    addEventListener('scroll', turn, { passive: true }); turn(); return;
+  }
+  const acts = Array.from(document.querySelectorAll('.step')), strips = Array.from(document.querySelectorAll('.strip>[data-s]'));
   const FL = T.FLOOR, mix = VX.mix, clamp = VX.clamp, H = VX.hash;
   const sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const qs = new URLSearchParams(location.search);
 
   /* ---------- studio controls ---------- */
-  const st = { set: 'line', light: 'both', cam: 'wide' };
-  const pick = { set: ['line', 'kitchen', 'depot'], light: ['both', 'warm', 'low'], cam: ['wide', 'close', 'ego'] };
-  for (const k in pick) if (pick[k].includes(qs.get(k))) st[k] = qs.get(k);
+  const st = { set: 'line' }, MOOD = { line: [1, 1, 1], kitchen: [1.05, 0.10, 0.85], depot: [0.30, 1, 0.75] }; // warm, cool, fill
+  if (MOOD[qs.get('set')]) st.set = qs.get('set');
   let shown = st.set, lit = 1;             // the set on stage, and how far its light is up
   const Lt = { w: 1, c: 1, k: 1 };         // eased light levels
-  const Cm = { close: 0, ego: 0 };
   const ctl = document.getElementById('studioCtl');
-  function mark() { if (ctl) ctl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(st[b.dataset.g] === b.dataset.k))); }
-  if (ctl) ctl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st[b.dataset.g] = b.dataset.k; mark(); });
+  function mark() { if (ctl) ctl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(st.set === b.dataset.k))); }
+  if (ctl) ctl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.set = b.dataset.k; mark(); });
+  mark();
+
+  /* ---------- the scan: a sheet of light passes over the task and the person's hands become the robot's, in mid-motion ---------- */
+  const TURN = [4.1, 12.0], who = Array.from(document.querySelectorAll('#who>span')); let sc = 0, side = -1;
+  const DT = 0.07; let trail = null; const path = () => trail || (trail = Array.from({ length: Math.round(SIM.T / DT) }, (_, i) => SIM.pose(SIM.episodes[0], i * SIM.T / Math.round(SIM.T / DT)).obj.base).map((b) => [b[0], b[1] + 0.05, b[2]]));
   VX.onLang.push(mark);
 
   /* ---------- network: eight cut-away halls ---------- */
@@ -97,47 +105,61 @@
 
   /* ---------- camera ---------- */
   const KEY = [
-    { eye: [0.40, 0.34, -1.72], tgt: [0.0, 0.245, 0.0], fov: 33, sx: 0.31, sy: -0.02, fog: [0.12, 3.5] },
-    { eye: [2.05, 0.95, -3.55], tgt: [-0.1, 0.34, 0.25], fov: 40, sx: 0.20, sy: 0.02, fog: [0.10, 5] },
-    { eye: [2.2, 7.4, -9.6], tgt: [0.1, -1.0, 4.6], fov: 42, sx: 0.12, sy: 0.02, fog: [0.035, 13] },
-    { eye: [-4.0, 0.98, LZ - 0.36], tgt: [8, -0.62, LZ + 0.02], fov: 44, sx: 0.20, sy: 0.06, fog: [0.085, 5] }
+    { eye: [0.36, 0.40, -1.52], tgt: [0.06, 0.200, 0.0], fov: 31, sx: 0, sy: 0, fog: [0.12, 3.5] },
+    { eye: [2.05, 0.95, -3.55], tgt: [-0.1, 0.34, 0.25], fov: 40, sx: 0, sy: 0, fog: [0.10, 5] },
+    { eye: [2.2, 7.4, -9.6], tgt: [0.1, -1.0, 4.6], fov: 42, sx: 0, sy: 0, fog: [0.035, 13] },
+    { eye: [-4.0, 0.98, LZ - 0.36], tgt: [8, -0.62, LZ + 0.02], fov: 44, sx: 0, sy: 0.06, fog: [0.085, 5] }
   ];
-  const CLOSE = { eye: [0.75, 0.42, -1.25], tgt: [-0.02, 0.10, 0.02], fov: 34 }, L3 = V.lerp;
+  const L3 = V.lerp;
   const blend = (a, b, t) => ({ eye: L3(a.eye, b.eye, t), tgt: L3(a.tgt, b.tgt, t), fov: mix(a.fov, b.fov, t), sx: mix(a.sx == null ? 0 : a.sx, b.sx == null ? (a.sx || 0) : b.sx, t), sy: mix(a.sy || 0, b.sy == null ? (a.sy || 0) : b.sy, t), fog: [mix(a.fog[0], (b.fog || a.fog)[0], t), mix(a.fog[1], (b.fog || a.fog)[1], t)] });
 
-  let u = 0, time = 0, simT = 1.6, px = 0, py = 0, mx = 0, my = 0, first = true;
+  let u = 0, time = 0, simT = 2.7, px = 0, py = 0, mx = 0, my = 0, first = true;
   const fixU = qs.has('u') ? parseFloat(qs.get('u')) : null; if (qs.has('st')) simT = parseFloat(qs.get('st'));
   addEventListener('pointermove', (e) => { mx = (e.clientX / innerWidth) * 2 - 1; my = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
+  if (qs.has('sc')) sc = parseFloat(qs.get('sc'));
   let tops = []; const measure = () => { tops = acts.map((a) => a.offsetTop); }; // read the layout once, not on every frame
   measure(); addEventListener('resize', measure); addEventListener('load', measure); if ('ResizeObserver' in window) acts.forEach((a) => new ResizeObserver(measure).observe(a));
   function goal() {
     if (fixU != null) return fixU;
-    const y = scrollY; let i = 0; while (i < acts.length - 1 && y >= tops[i + 1]) i++;
+    const y = scrollY + tops[0]; let i = 0; // a section is current when its words reach the first line of reading
+     while (i < acts.length - 1 && y >= tops[i + 1]) i++;
     if (i >= acts.length - 1) return i;
-    const a = tops[i], b = tops[i + 1]; return i + sm(((y - a) / (b - a) - 0.12) / 0.80);
+    const a = tops[i], b = tops[i + 1]; return i + sm(((y - a) / (b - a) - 0.16) / 0.68);
   }
 
+  /* the recorded motion: the path of the part, past and next two seconds, and the joints while the scan passes */
+  function ink(p, k) {
+    const f = 1 - sm(u / 0.35), W = path(), n = W.length, i0 = simT / SIM.T * n, q = (i) => S.project(W[((i % n) + n) % n]), m = Math.floor(i0), hd = S.project([p.obj.base[0], p.obj.base[1] + 0.05, p.obj.base[2]]), z = Math.max(0.8, cv.clientHeight / 760); let a = hd;
+    for (let i = 0; i < 34; i++) { const b = q(m - i); S.ink(a, b, 0.8 * z, [1, 1, 1], 0.85 * f * (1 - i / 34)); a = b; }
+    for (let i = 1; i < 34; i++) { const b = q(m + i); if (i > 1 && i % 2) S.ink(b, b, 1.15 * z, [1, 1, 1], 0.60 * f * (1 - i / 34)); }
+    if (k > 0.01) { const Q = p.R.map((x) => S.project(x)); for (const [i, j] of SIM.BONES) S.ink(Q[i], Q[j], 0.8 * z, [0.86, 0.93, 1], 0.75 * k * f); Q.forEach((b, i) => { if (i) S.ink(b, b, 2.1 * z, [1, 1, 1], k * f); }); }
+  }
+  let shownStrip = -1;
   function draw(dt) {
     time += dt; simT = (simT + dt * 0.8) % SIM.T;
     const g = goal(); u = first ? g : u + (g - u) * Math.min(1, dt * 5.5);
     const e = first ? 1 : Math.min(1, dt * 3);
     px += (mx - px) * Math.min(1, dt * 2.5); py += (my - py) * Math.min(1, dt * 2.5);
     const W = (k) => clamp(1 - Math.abs(u - k), 0, 1), wS = sm(W(1) * 1.4), wN = sm(clamp((u - 1.25) / 0.6, 0, 1)) * (1 - sm(clamp((u - 2.15) / 0.55, 0, 1))), wL = sm(clamp((u - 2.2) / 0.7, 0, 1));
-    Lt.w += ((st.light === 'low' ? 0.22 : 1) - Lt.w) * e; Lt.c += ((st.light === 'warm' ? 0.0 : st.light === 'low' ? 0.30 : 1) - Lt.c) * e; Lt.k += ((st.light === 'low' ? 0.18 : 1) - Lt.k) * e;
-    Cm.close += ((st.cam === 'close' ? 1 : 0) - Cm.close) * e; Cm.ego += ((st.cam === 'ego' ? 1 : 0) - Cm.ego) * e;
+    const md = MOOD[shown]; if (lit < 0.05 || first) { Lt.w = md[0]; Lt.c = md[1]; Lt.k = md[2]; }
     if (shown !== st.set) { lit -= dt * 3; if (lit <= 0 || first) { shown = st.set; lit = first ? 1 : 0; } } else lit = Math.min(1, lit + dt * 1.8); // blackout, change the set, lights up
 
     const p = SIM.pose(SIM.episodes[0], simT);
+    if (!qs.has('sc')) sc = clamp(sc + (u < 0.06 && simT > TURN[0] && simT < TURN[1] ? 1 : -1) * dt / 1.9, 0, 1);
+    const xs = mix(0.86, -0.72, sc), glowK = sc > 0 && sc < 1 ? Math.min(1, sc * 8, (1 - sc) * 8) : 0;
+    if (side !== (sc > 0.5 ? 1 : 0)) { side = sc > 0.5 ? 1 : 0; who.forEach((el, i) => el.classList.toggle('on', i === side)); } // the names stand below the picture
     S.begin();
     S.box([0, FL - 0.05, 4], [46, 0.05, 46], null, 0.01, M.floor);
     const G = T.group(S, [0, 0, 0], 0);
     /* main bench */
-    if (u < 2.75) { T.bench(G); T.fixtures(G, 'mug'); T.operator(G, p, { body: u > 0.3 && Cm.ego * wS < 0.4 }); T.part(G, p.obj.base, 'mug', p.obj.yaw); }
+    if (u < 2.75) { T.bench(G); T.fixtures(G, 'mug'); T.part(G, p.obj.base, 'mug', p.obj.yaw);
+      const body = u > 0.3; if (sc < 1) { S.tag = 1; T.operator(G, p, { body }); } if (sc > 0) { S.tag = 2; T.humanoid(G, p, { body, m: M.dark, j: M.bright }); } S.tag = 0;
+    }
 
     /* studio: it is always there, scrolling brings the light up */
     const up = sm(clamp((u - 0.12) / 0.6, 0, 1)) * (1 - 0.85 * sm(clamp((u - 1.35) / 0.5, 0, 1)));
     if (u > 0.015 && u < 2.7) {
-      const B = T.group(S, [0, 0, T.SB], 0), k = 0.80 * up * sm(lit) * Lt.k, wc = st.light === 'warm' ? T.WARM : T.WHITE;
+      const B = T.group(S, [0, 0, T.SB], 0), k = 0.80 * up * sm(lit) * Lt.k, wc = V.lerp(T.WARM, T.WHITE, clamp(Lt.c, 0, 1));
       T.walls(B); T.SETS[shown](B, 0, up * sm(lit) * Lt.k);
       T.truss(S, [-2.3, 2.84, -0.25], [2.3, 2.84, -0.25]);
       T.camRig(S, [-1.30, 0.42, -1.05, FL], [0, 0.1, 0], true); T.camRig(S, [1.16, 0.62, -0.95, FL], [0, 0.1, 0], true);
@@ -171,33 +193,29 @@
 
     /* lights: a pair that never leaves the subject */
     const sw = Math.sin(time * 0.22) * 0.10, hx = px * 0.28 * (1 - clamp(u, 0, 1)), A = [1.30 + sw + hx, 2.45, 0.42 + py * 0.2], B = [-1.30 + sw * 0.6 + hx, 2.45, 0.42 - py * 0.2];
-    const s1 = sm(clamp(u, 0, 1)), aim = [-0.02, 0, -0.04];
+    const s1 = sm(clamp(u, 0, 1)), hw = mix(1.12, 0.72, sc), hc = mix(0.78, 1.18, sc), aim = [-0.02, 0, -0.04];
     const l0 = L3(A, [1.62 + sw * 2, 2.36, -0.25], s1), l1 = L3(B, [-1.62 + sw * 2, 2.36, -0.25], s1);
-    const ang = mix(7.4, 13.5, s1), base = mix(2.7, 2.1, s1) * (1 - wL), w1 = mix(1, Lt.w, wS), c1 = mix(1, Lt.c, wS);
+    const ang = mix(7.4, 13.5, s1), base = mix(2.7, 2.1, s1) * (1 - wL), w1 = mix(hw, Lt.w * mix(1, sm(lit), 0.7), wS), c1 = mix(hc, Lt.c * mix(1, sm(lit), 0.7), wS);
     if (s1 < 0.98) S.lamp([0.36, 0.98, 0.36], V.lerp(T.WARM, T.WHITE, 0.6), 1.1 * (1 - s1), 1.06, 0.1); // a little light on the arm
     if (u < 2.8) { T.lampHead(S, l0, aim, T.WARM, 16 * w1); T.lampHead(S, l1, aim, T.COOL, 16 * c1); for (const l of [l0, l1]) S.cap([l[0], l[1] + 0.09, l[2]], [l[0], 2.74, l[2]], 0.016, 0.016, M.gear2, 0.2); }
 
     let i = clamp(Math.floor(u), 0, 2); const f = sm(u - i); let c = blend(KEY[i], KEY[i + 1], f);
-    if (wS > 0.01) {
-      if (Cm.close > 0.003) c = blend(c, { ...CLOSE, sx: 0.24 }, sm(Cm.close) * wS);
-      if (Cm.ego > 0.003) { const h = p.head, k = sm(Cm.ego) * wS, e2 = L3(h.p, [0.02, 0.60, 0.40], 0.6); c = blend(c, { eye: e2, tgt: L3(V.add(e2, V.mul(h.f, 0.62)), [0, 0, -0.08], 0.72), fov: 50, sx: 0.26 }, k); }
-    }
-    const ym = (1 - Cm.ego * wS) * (u > 2.4 ? 0.25 : 1), yaw = (Math.sin(time * 0.13) * 0.05 + px * 0.07) * ym, pit = (Math.sin(time * 0.17) * 0.012 - py * 0.02) * ym;
+    const ym = u > 2.4 ? 0.25 : 1, yaw = (Math.sin(time * 0.13) * 0.05 + px * 0.07) * ym, pit = (Math.sin(time * 0.17) * 0.012 - py * 0.02) * ym;
     const d = V.sub(c.eye, c.tgt), r = V.rotY(d, yaw), eye = V.add(c.tgt, [r[0], r[1] + V.len(d) * pit, r[2]]);
-    const tall = innerWidth / innerHeight < 0.9, back = tall ? 1 + 0.62 * wN : 1; if (back > 1) for (let k = 0; k < 3; k++) eye[k] = c.tgt[k] + (eye[k] - c.tgt[k]) * back; const wide = clamp((innerWidth - 700) / 500, 0, 1);
+    const asp = cv.clientWidth / Math.max(1, cv.clientHeight), back = 1 + clamp(1.45 - asp, 0, 0.7) * 0.75 * wN; if (back > 1) for (let k = 0; k < 3; k++) eye[k] = c.tgt[k] + (eye[k] - c.tgt[k]) * back;
     S.render({
-      eye, tgt: c.tgt, fov: c.fov, sx: tall ? 0 : c.sx * wide, sy: tall ? mix(0.30, 0.15, wN) : c.sy, exp: 1.12, haze: mix(0.105, 0.044, s1) * (1 - 0.6 * wN), fog: [c.fog[0] / back, c.fog[1] * back], time,
+      eye, tgt: c.tgt, fov: c.fov, sx: c.sx, sy: c.sy, scan: sc > 0 && sc < 1 ? [xs, 7 * glowK, 0, 0] : null, edge: innerWidth > 1020 ? [0.16, 0, 0.05, 0.03] : [0, 0, 0.05, 0.10], ink: u < 0.4 ? () => ink(p, glowK) : null, exp: 1.12, haze: mix(0.105, 0.044, s1) * (1 - 0.6 * wN), fog: [c.fog[0] / back, c.fog[1] * back], time,
       amb: L3([0.005, 0.006, 0.008], [0.020, 0.023, 0.030], wS), grain: 0.055,
       lights: [{ p: l0, t: aim, ang, soft: 0.4, c: T.WARM, k: base * w1, blur: 0.0036 }, { p: l1, t: aim, ang, soft: 0.4, c: T.COOL, k: base * c1, blur: 0.0036 }]
     });
-    acts.forEach((el, k) => { const w = sm(1.5 - Math.abs(u - k) * 4.2), n = el.firstElementChild; if (n._w === w) return; n._w = w; n.style.opacity = w.toFixed(3); n.style.visibility = w < 0.01 ? 'hidden' : 'visible'; n.firstElementChild.style.transform = `translateY(${((k - u) * 90).toFixed(1)}px)`; });
+    const near = Math.round(clamp(u, 0, acts.length - 1)); if (near !== shownStrip) { shownStrip = near; strips.forEach((el) => { el.hidden = +el.dataset.s !== near; }); }
     if (first) { first = false; document.documentElement.classList.add('film-on'); }
     S.pace();
   }
 
-  VX.film = { S, draw, st, HALLS, LINKS, get u() { return u; } };
+  VX.film = { S, draw, st, HALLS, LINKS, get sc() { return sc; }, get u() { return u; } };
   if (fixU != null) { draw(1 / 60); draw(1 / 60); if (!VX.STATIC) VX.animate(cv, draw); return; }
   /* run only while the acts are on screen */
-  const zone = document.getElementById('acts');
+  const zone = document.getElementById('story');
   VX.animate(zone, draw);
 })();

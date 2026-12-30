@@ -1,33 +1,37 @@
-/* lineup.js — embodiment page: one demonstration, repeated in step by four bodies under the same light. */
+/* lineup.js — robots page: one long bench seen through four windows. A person works on the left under the warm light,
+   three robots repeat the same motion under the cool light. The camera looks straight on, so every body
+   stands in the middle of its own window. */
 (function () {
-  const VX = window.VX, V = VX.V, T = VX.set, SIM = VX.sim, cv = document.getElementById('lineup');
-  if (!cv) return;
-  const S = VX.Stage(cv, { seg: 24, shadow: 1536 });
+  const VX = window.VX, V = VX.V, T = VX.set, SIM = VX.sim, box = document.getElementById('bodies');
+  if (!box) return;
+  const out = Array.from(box.querySelectorAll('canvas')), gc = document.createElement('canvas');
+  const S = VX.Stage(gc, { seg: 24, shadow: 1536 });
   if (!S) { document.documentElement.classList.add('no-gl'); return; }
-  const names = document.getElementById('lineNames'), GAP = 1.34, X = [1.5, 0.5, -0.5, -1.5].map((k) => k * GAP), ep = SIM.episodes[0];
-  const qs = new URLSearchParams(location.search); let t = parseFloat(qs.get('st')) || 3.7, time = 0, focus = qs.has('f') ? +qs.get('f') : -1, fk = 0, fx = 0, px = 0, mx = 0;
-  if (focus >= 0) { fk = 1; fx = X[focus]; }
-  const mark = () => names.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === focus)));
-  names.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; focus = focus === i ? -1 : i; mark(); }); VX.onLang.push(mark);
-  cv.addEventListener('pointermove', (e) => { mx = (e.clientX / innerWidth) * 2 - 1; });
-  VX.animate(cv, (dt) => {
-    time += dt; t = (t + dt * 0.75) % SIM.T; px += (mx - px) * Math.min(1, dt * 2);
+  const GAP = 1.02, OFF = [0, 0.02, 0.10, 0], X = [1.5, 0.5, -0.5, -1.5].map((k, i) => k * GAP - OFF[i]), ep = SIM.episodes[0];
+  const qs = new URLSearchParams(location.search); let t = parseFloat(qs.get('st')) || 3.6, time = 0;
+  const N = Math.round(SIM.T / 0.07), path = Array.from({ length: N }, (_, i) => SIM.pose(ep, i * SIM.T / N).obj.base).map((b) => [b[0], b[1] + 0.05, b[2]]);
+  VX.animate(box, (dt) => {
+    time += dt; t = (t + dt * 0.75) % SIM.T;
+    const cw = out[0].clientWidth, ch = out[0].clientHeight, k = Math.min(devicePixelRatio || 1, 1.6) * S.q, w = Math.round(cw * k), h = Math.round(ch * k); if (w < 8) return;
     const p = SIM.pose(ep, t); S.begin(); S.box([0, T.FLOOR - 0.05, 0], [20, 0.05, 20], null, 0.01, T.M.floor);
+    T.bench(T.group(S, [0, 0, 0], 0), 2.5, 0.36);
     X.forEach((x, i) => {
-      const G = T.group(S, [x, 0, 0], 0); T.bench(G, 0.58, 0.33); T.fixtures(G, 'mug'); T.part(G, p.obj.base, 'mug', p.obj.yaw);
+      const G = T.group(S, [x, 0, 0], 0); T.fixtures(G, 'mug'); T.part(G, p.obj.base, 'mug', p.obj.yaw);
       if (i === 0) T.operator(G, p, { body: true });
       if (i === 1) { T.dexHand(G, p.R, p.fR); T.arm(G, [0.10, 0, 0.32], V.add(p.R[1], V.mul(p.fR.u, -0.058)), p.fR.u); }
       if (i === 2) { const g = T.gripper(G, p, 0.0405); T.arm(G, [0.47, 0, 0.24], g.flange, g.a); }
       if (i === 3) T.humanoid(G, p);
-      const on = focus < 0 || focus === i ? 1 : 0.35, q = [x, 2.05, 0.18]; S.lamp(q, T.WHITE, 2.4 * on, 3.6, 0.80); S.beam(q, [x, T.FLOOR, 0.18], 0.06, 0.80, T.WHITE, 0.026 * on);
-      S.cap([x, 2.07, 0.18], [x, 2.30, 0.18], 0.10, 0.08, T.M.gear, 0.1);
+      const c = i ? V.lerp(T.COOL, T.WHITE, 0.55) : V.lerp(T.WARM, T.WHITE, 0.55); S.lamp([x + 0.1, 1.55, -0.35], c, 1.15, 2.6, 0.72);
+      S.lamp([x, 1.5, 1.35], i ? T.COOL : T.WARM, 1.5, 2.6, 0.35);
     });
-    fk += ((focus >= 0 ? 1 : 0) - fk) * Math.min(1, dt * 3); if (focus >= 0) fx += (X[focus] - fx) * Math.min(1, dt * (fk < 0.1 ? 30 : 3.4));
-    const tall = cv.clientWidth / cv.clientHeight < 1.2, e0 = [0.35 + px * 0.5, 0.62, tall ? -9.4 : -4.75], t0 = [0, 0.02, 0.1], e1 = [fx + 0.42 + px * 0.25, 0.46, -1.55], t1 = [fx, 0.15, 0.10], k = fk * fk * (3 - 2 * fk), sw = Math.sin(time * 0.2) * 0.3;
-    const a = [4.4 + sw, 3.3, -0.9], b = [-4.4 + sw, 3.3, -0.9];
-    S.render({ eye: V.lerp(e0, e1, k), tgt: V.lerp(t0, t1, k), fov: 34, exp: 1.15, haze: 0.012, fog: [0.05, tall ? 11 : 6], time, amb: [0.010, 0.012, 0.016], grain: 0.05, sy: 0.02,
-      lights: [{ p: a, t: [0, 0, 0], ang: 26, soft: 0.5, c: T.WARM, k: 1.25, blur: 0.0022 }, { p: b, t: [0, 0, 0], ang: 26, soft: 0.5, c: T.COOL, k: 1.35, blur: 0.0022 }] });
-    names.querySelectorAll('button').forEach((el, i) => { const q = S.project([X[i], T.FLOOR, -0.45]); if (q && cv.clientWidth > 760) { el.style.left = q[0].toFixed(1) + 'px'; el.style.opacity = q[0] < 40 || q[0] > cv.clientWidth - 40 ? 0 : 1; } else { el.style.left = ''; el.style.opacity = ''; } });
-    S.pace();
+    const D = 6.2, half = GAP / 2 * (ch / cw), fov = Math.atan(half / D) * 2 * 180 / Math.PI, y = 0.29;
+    S.render({ eye: [0, y + 0.55, -D], tgt: [0, y, 0], fov, exp: 1.2, haze: 0.004, fog: [0.05, 9], time, amb: [0.012, 0.014, 0.019], grain: 0.045, fit: false, near: 2, far: 14,
+      lights: [{ p: [3.5, 2.7, -2.1], t: [1.5 * GAP, 0.12, 0.1], ang: 13, soft: 0.55, c: T.WARM, k: 1.75, blur: 0.003 }, { p: [-3.4, 3.4, -2.6], t: [-0.6 * GAP, 0.1, 0.1], ang: 25, soft: 0.35, c: T.COOL, k: 1.75, blur: 0.002 }] }, w * 4, h);
+    S.pace(); const m = Math.floor(t / SIM.T * N), W = cw * 4;
+    out.forEach((c, i) => {
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(gc, i * w, 0, w, h, 0, 0, w, h);
+      x.setTransform(k, 0, 0, k, 0, 0); x.lineCap = 'round'; const z = Math.max(0.8, cw / 340), q = (n) => { const o = path[((n % N) + N) % N], s = S.project([o[0] + X[i], o[1], o[2]], W, ch); return s && [s[0] - i * cw, s[1]]; };
+      x.strokeStyle = '#fff'; x.lineWidth = 1.5 * z; for (let n = 0; n < 26; n++) { const a = q(m - n), b = q(m - n - 1); x.globalAlpha = 0.8 * (1 - n / 26); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); } x.globalAlpha = 1;
+    });
   });
 })();

@@ -3,21 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Embodiments · Vertex</title>
-<meta name="description" content="The capture plan is based on the degrees of freedom and end effector of the target robot. Workspace and sensor placement are part of the same design.">
+<title>Robots · Vertex</title>
+<meta name="description" content="The capture plan follows the degrees of freedom and end effector of the target robot. Sensor placement and motion mapping are designed to match.">
 <meta name="theme-color" content="#050505">
 <link rel="canonical" href="https://vertex.dropletlabs.xyz/body.html">
 <meta property="og:site_name" content="Vertex">
-<meta property="og:title" content="Embodiments · Vertex">
-<meta property="og:description" content="The capture plan is based on the degrees of freedom and end effector of the target robot. Workspace and sensor placement are part of the same design.">
+<meta property="og:title" content="Robots · Vertex">
+<meta property="og:description" content="The capture plan follows the degrees of freedom and end effector of the target robot. Sensor placement and motion mapping are designed to match.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vertex.dropletlabs.xyz/body.html">
 <meta property="og:image" content="https://vertex.dropletlabs.xyz/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
+<link rel="preload" href="assets/fonts/vertex-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-page="body">
@@ -25,17 +23,32 @@
 <main id="top">
 <section class="ph wrap" id="ph"></section>
 
-<section class="fig-sec" id="lineup-sec">
-  <div class="line-up"><canvas id="lineup" role="img" aria-label="A person, a dexterous hand, an arm with a gripper and a humanoid performing the same task"></canvas>
-    <div class="names" id="lineNames" data-each="lineup.names"><button type="button" data-i="0"></button><button type="button" data-i="1"></button><button type="button" data-i="2"></button><button type="button" data-i="3"></button></div></div>
-  <div class="wrap under"><p class="note"><span data-t="lineup.hint"></span><span data-t="lineup.note"></span></p></div>
-  <div class="wrap two"><h2 data-t="lineup.title"></h2><p class="lede" data-t="lineup.body"></p></div>
+<section class="wrap" id="lineup">
+  <div class="wins four tall" id="bodies">
+    <figure><canvas></canvas><figcaption><b data-t="lineup.items.0.0"></b><span data-t="lineup.items.0.1"></span></figcaption></figure>
+    <figure><canvas></canvas><figcaption><b data-t="lineup.items.1.0"></b><span data-t="lineup.items.1.1"></span></figcaption></figure>
+    <figure><canvas></canvas><figcaption><b data-t="lineup.items.2.0"></b><span data-t="lineup.items.2.1"></span></figcaption></figure>
+    <figure><canvas></canvas><figcaption><b data-t="lineup.items.3.0"></b><span data-t="lineup.items.3.1"></span></figcaption></figure>
+  </div>
+  <p class="note" data-t="lineup.note"></p>
 </section>
-<section class="sec wrap" id="models">
-  <div class="two"><h2 data-t="models.title"></h2><p class="lede" data-t="models.body"></p></div>
-  <div class="cols four" data-each="models.views"><span data-i="0"></span><span data-i="1"></span><span data-i="2"></span><span data-i="3"></span></div>
-  <canvas id="sheet2" class="contact-sheet" data-mode="views" role="img" aria-label="One moment rendered from four synchronised cameras"></canvas>
-  <p class="note"><span data-t="lineup.note"></span></p>
+
+<section class="sec wrap split" id="signals">
+  <div><h2 data-t="signals.title"></h2><p class="lede" data-t="signals.body"></p></div>
+  <dl class="rows" data-rows="signals.rows"></dl>
+</section>
+
+<section class="sec wrap split" id="models">
+  <div><h2 data-t="models.title"></h2><p class="lede" data-t="models.body"></p></div>
+  <div>
+    <div class="wins two" data-sheet="views">
+      <figure><canvas></canvas><figcaption><b data-t="models.views.0"></b></figcaption></figure>
+      <figure><canvas></canvas><figcaption><b data-t="models.views.1"></b></figcaption></figure>
+      <figure><canvas></canvas><figcaption><b data-t="models.views.2"></b></figcaption></figure>
+      <figure><canvas></canvas><figcaption><b data-t="models.views.3"></b></figcaption></figure>
+    </div>
+    <p class="note" data-t="note"></p>
+  </div>
 </section>
 <nav class="next wrap" id="next"></nav>
 </main>
