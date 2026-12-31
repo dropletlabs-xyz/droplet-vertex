@@ -70,11 +70,6 @@
     return { kick, draw: () => fn(0, performance.now() / 1000) };
   };
 
-  /* ---------- i18n access ---------- */
-  VX.lang = 'en';
-  VX.t = function (key, lang) {
-    const src = window.VX_CONTENT[lang || VX.lang] || window.VX_CONTENT.en;
-    return key.split('.').reduce((o, k) => (o == null ? o : o[k]), src);
-  };
-  VX.onLang = [];
+  /* ---------- copy: VX.t('hero.title') ---------- */
+  VX.t = (key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), window.VX_CONTENT.copy);
 })();

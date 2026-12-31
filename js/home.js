@@ -41,7 +41,6 @@
   /* ---------- the scan: a sheet of light passes over the task and the person's hands become the robot's, in mid-motion ---------- */
   const TURN = [4.1, 12.0], who = Array.from(document.querySelectorAll('#who>span')); let sc = 0, side = -1;
   const DT = 0.07; let trail = null; const path = () => trail || (trail = Array.from({ length: Math.round(SIM.T / DT) }, (_, i) => SIM.pose(SIM.episodes[0], i * SIM.T / Math.round(SIM.T / DT)).obj.base).map((b) => [b[0], b[1] + 0.05, b[2]]));
-  VX.onLang.push(mark);
 
   /* ---------- network: eight cut-away halls ---------- */
   const HALLS = [

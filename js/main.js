@@ -1,4 +1,4 @@
-/* main.js — shell (menu, phone menu, footer), copy in two languages, project brief form.
+/* main.js — shell (menu, phone menu, footer), copy, enquiry form.
    Every page sets <body data-page="home|data|body|trust|work">. Figures live in their own files. */
 (function () {
   const VX = window.VX, C = window.VX_CONTENT, S = C.site, H = S.hrefs, t = VX.t;
@@ -7,16 +7,9 @@
   if (VX.STATIC) html.classList.add('static');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  /* ---------- language ---------- */
-  const qp = new URLSearchParams(location.search).get('lang');
-  /* The site opens in English. A choice of Chinese lasts for this visit only (one browser tab). */
-  const keep = (l) => { try { sessionStorage.setItem('vx-lang', l); localStorage.removeItem('vx-lang'); } catch (e) {} };
-  let saved = null; try { saved = sessionStorage.getItem('vx-lang'); } catch (e) {}
-  VX.lang = qp === 'zh' || qp === 'en' ? qp : saved === 'zh' ? 'zh' : 'en'; keep(VX.lang);
-
   /* `why` is a part of the home page, the others are pages */
   const sub = (id, s) => (H[id] === (PAGE === 'home' ? H.home : H[PAGE]) ? '' : H[id]) + '#' + s.id;
-  const url = (id) => (id === 'why' ? sub('why', C.en.pages.why.subs[0]) : H[id]);
+  const url = (id) => (id === 'why' ? sub('why', C.copy.pages.why.subs[0]) : H[id]);
 
   /* ---------- shell ---------- */
   $('#nav').innerHTML = `
@@ -27,18 +20,17 @@
   const sheet = document.createElement('div'); sheet.className = 'sheet'; sheet.id = 'sheet'; sheet.innerHTML = '<div id="sheetPages"></div>'; $('#nav').after(sheet);
   $('#foot').innerHTML = `<div class="wrap foot">
       <a class="foot-logo" href="${H.home}" aria-label="Vertex">${window.VX_LOGO}</a><nav class="foot-map" id="footMap"></nav>
-      <div class="foot-b"><p><a href="${S.parent}" target="_blank" rel="noopener" data-t="foot.company"></a><span data-t="foot.rights"></span></p><p><a class="js-mail" href="#"></a><button class="lang js-lang" type="button" data-t="nav.lang"></button></p></div></div>`;
+      <p class="foot-b" data-t="foot.rights"></p></div>`;
 
   /* ---------- copy ---------- */
   const each = (sel, fn) => $$(sel).forEach(fn);
   function render() {
-    const L = VX.lang, P = t('pages'); html.lang = L === 'zh' ? 'zh-CN' : 'en';
+    const P = t('pages');
     document.title = PAGE === 'home' ? t('meta.title') : `${P[PAGE].name} · Vertex`;
     const md = $('meta[name="description"]'); if (md) md.content = PAGE === 'home' ? t('meta.desc') : P[PAGE].lede;
     each('[data-t]', (el) => { el.textContent = t(el.dataset.t); });
-    each('[data-lines]', (el) => { el.innerHTML = t(el.dataset.lines).map((s) => `<span>${esc(s)}</span>`).join(L === 'zh' ? '' : ' '); });
+    each('[data-lines]', (el) => { el.innerHTML = t(el.dataset.lines).map((s) => `<span>${esc(s)}</span>`).join(' '); });
     each('[data-rows]', (el) => { el.innerHTML = t(el.dataset.rows).map((r) => `<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join(''); });
-    each('.js-lang', (b) => { b.lang = L === 'zh' ? 'en' : 'zh-CN'; });
     $('#burgerT').textContent = t(open ? 'nav.close' : 'nav.menu');
     const subs = (id) => P[id].subs.map((s) => `<a href="${sub(id, s)}">${esc(s.t)}</a>`).join('');
     $('#menu').innerHTML = S.menu.map((id) => `<div class="mi${id === PAGE ? ' on' : ''}"><a href="${url(id)}"${id === PAGE ? ' aria-current="page"' : ''}>${esc(P[id].name)}</a><div class="dd"><div>${subs(id)}</div></div></div>`).join('');
@@ -50,42 +42,56 @@
     const nx = $('#next');
     if (nx) { const id = S.order[S.order.indexOf(PAGE) + 1] || 'work'; nx.innerHTML = `<a href="${H[id]}"><span>${esc(t('nav.next'))}</span><b>${esc(P[id].name)}</b></a>`; }
     const sv = $('#services'); if (sv) sv.innerHTML = S.order.map((id) => `<a href="${H[id]}"><img src="assets/svc-${id}.jpg" alt="" loading="lazy" width="960" height="640"><b>${esc(P[id].name)}</b><span>${esc(P[id].line)}</span></a>`).join('');
-    each('.js-mail', (a) => { a.textContent = S.email; a.href = `mailto:${S.email}`; });
-    each('.js-invest', (a) => { a.href = `mailto:${S.email}?subject=${encodeURIComponent('Vertex · ' + t('foot.invest'))}`; });
-    form(); VX.onLang.forEach((fn) => fn(L));
   }
-  each('.js-lang', (b) => b.addEventListener('click', () => { VX.lang = VX.lang === 'en' ? 'zh' : 'en'; keep(VX.lang); render(); scrollTo(0, 0); }));
 
-  /* ---------- project brief: a sentence and a few choices become an e-mail draft or copied text ---------- */
-  const picked = {}, sf = $('#sheetForm'), mb = $('#mailBtn'), cb = $('#copyBtn'), say = $('#formSay'); let asked = '', back = 0;
-  const MAX = 1900; // Windows browsers silently drop mail links beyond about 2,000 characters
-  function form() {
-    if (!sf) return; const F = t('form');
-    sf.innerHTML = `<label class="ask"><b>${esc(F.ask)}</b><textarea id="ask" rows="3" maxlength="1500" placeholder="${esc(F.hint)}">${esc(asked)}</textarea></label>`
-      + F.rows.map((r, i) => `<fieldset><legend>${esc(r.name)}</legend><div>${r.opts.map((o, j) => `<button type="button" data-r="${i}" data-o="${j}" aria-pressed="${!!(picked[i] && picked[i].has(j))}">${esc(o)}</button>`).join('')}</div></fieldset>`).join('');
-    say.textContent = ''; mail();
-  }
-  function brief() {
-    const F = t('form'), zh = VX.lang === 'zh', c = zh ? '：' : ': ';
-    const rows = F.rows.map((r, i) => (picked[i] && picked[i].size ? r.name + c + [...picked[i]].sort((x, y) => x - y).map((j) => r.opts[j]).join(zh ? '、' : ', ') : '')).filter(Boolean).join('\n');
-    return [`${F.ask}\n${asked.trim()}`, rows, F.extra + '\n'].filter(Boolean).join('\n\n');
-  }
-  const link = (body) => `mailto:${S.email}?subject=${encodeURIComponent('Vertex · ' + t('form.subject'))}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
-  function mail() { const l = link(brief()); mb.dataset.long = l.length > MAX ? '1' : ''; mb.href = l.length > MAX ? link(t('form.paste') + '\n') : l; }
-  async function copy() {
-    const text = brief();
-    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
-    const x = document.createElement('textarea'); x.value = text; x.style.cssText = 'position:fixed;opacity:0'; document.body.append(x); x.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} x.remove(); return ok;
-  }
-  if (sf) {
-    sf.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const r = +b.dataset.r, o = +b.dataset.o, s = (picked[r] = picked[r] || new Set()); s.has(o) ? s.delete(o) : s.add(o); b.setAttribute('aria-pressed', String(s.has(o))); mail(); });
-    sf.addEventListener('input', (e) => { if (e.target.id === 'ask') { asked = e.target.value; mail(); } });
-    mb.addEventListener('click', () => { if (mb.dataset.long) copy().then((ok) => { say.textContent = t(ok ? 'form.long' : 'form.failed'); }); else say.textContent = ''; });
-    cb.addEventListener('click', async () => {
-      const ok = await copy(); say.textContent = ok ? '' : t('form.failed'); if (!ok) return;
-      cb.textContent = t('form.copied'); clearTimeout(back); back = setTimeout(() => { cb.textContent = t('form.copy'); }, 2200);
+  /* ---------- enquiry form: sent to the address in S.form, which forwards it by e-mail ---------- */
+  const paper = $('#enquiry');
+  const FORM = new URLSearchParams(location.search).has('test') && location.hostname === 'localhost' ? 'http://localhost:8832/vertex' : S.form; // `?test` uses the local test server
+  if (paper) {
+    const F = t('form'), P = t('pages.work'), picked = F.rows.map(() => new Set());
+    const field = (id, label, type, auto, opt) => `<label class="fld${id === 'email' ? ' wide' : ''}"><b>${esc(label)}${opt ? ` <i>(${esc(F.optional)})</i>` : ''}</b><input id="${id}" name="${id}" type="${type}" maxlength="200" autocomplete="${auto}"${opt ? '' : ' required'}></label>`;
+    paper.innerHTML = `${FORM ? '' : `<p class="off" role="status">${esc(F.off)}</p>`}<div class="fields"${FORM ? '' : ' inert'}>
+      <fieldset class="kind"><legend>${esc(F.kind.name)}</legend><div>${F.kind.opts.map((o, i) => `<button type="button" data-kind="${i}">${esc(o)}</button>`).join('')}</div></fieldset>
+      <label class="ask"><b id="askT"></b><textarea id="ask" name="ask" rows="3" maxlength="3000" required></textarea></label>
+      <div class="project">${F.rows.map((r, i) => `<fieldset><legend>${esc(r.name)}</legend><div>${r.opts.map((o, j) => `<button type="button" data-r="${i}" data-o="${j}" aria-pressed="false">${esc(o)}</button>`).join('')}</div></fieldset>`).join('')}
+      <label class="ask more"><b>${esc(F.extra)} <i>(${esc(F.optional)})</i></b><textarea id="extra" name="extra" rows="2" maxlength="1500"></textarea></label></div>
+      <div class="who-f">${field('email', F.email, 'email', 'email')}${field('name', F.name, 'text', 'name', 1)}${field('company', F.company, 'text', 'organization', 1)}</div>
+      <label class="trap" aria-hidden="true">Reference <input id="ref" name="ref" tabindex="-1" autocomplete="off"></label>
+      <p class="say" id="say" role="status"></p>
+      <p class="cta"><button class="btn dark" id="send" type="submit">${esc(F.cta)}</button></p>
+      <p class="safe">${esc(F.safe)}</p></div>`;
+    const ask = $('#ask'), email = $('#email'), say = $('#say'), send = $('#send'), val = (id) => $('#' + id).value.trim();
+    let kind = 0;
+    const setKind = (k) => {
+      kind = k; paper.classList.toggle('talk', k === 1); $$('.kind button', paper).forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
+      $('#askT').textContent = k ? F.ask2 : F.ask; ask.placeholder = k ? F.hint2 : F.hint; tell(null, '');
+      const h = k ? P.alt : P; $('#ph h1').textContent = h.title; $('#ph .lede').textContent = h.lede;
+    };
+    /* one message at a time: it stands above the button and marks the field it is about */
+    const tell = (el, text) => { say.textContent = text; [ask, email].forEach((x) => { x.toggleAttribute('aria-invalid', x === el); x === el ? x.setAttribute('aria-describedby', 'say') : x.removeAttribute('aria-describedby'); }); if (el) el.focus(); };
+    const good = (x) => /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(x);
+    paper.addEventListener('click', (e) => {
+      const b = e.target.closest('button[type=button]'); if (!b) return;
+      if (b.dataset.kind) return setKind(+b.dataset.kind);
+      if (!b.dataset.r) return; const set = picked[+b.dataset.r], o = +b.dataset.o; set.has(o) ? set.delete(o) : set.add(o); b.setAttribute('aria-pressed', String(set.has(o)));
     });
+    paper.addEventListener('input', (e) => { if (e.target.hasAttribute('aria-invalid')) tell(null, ''); });
+    paper.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (send.disabled || !FORM) return;
+      if (!val('ask')) return tell(ask, kind ? F.needAsk2 : F.needAsk);
+      if (!good(val('email'))) return tell(email, F.needEmail);
+      const rows = kind ? [] : F.rows.map((r, i) => [r.name, r.opts.filter((_, j) => picked[i].has(j)).join(', ')]).filter((r) => r[1]);
+      const body = { kind: kind ? 'partnership' : 'project', ask: val('ask'), rows, extra: kind ? '' : val('extra'), email: val('email'), name: val('name'), company: val('company'), ref: val('ref') };
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+      send.disabled = true; send.textContent = F.sending; tell(null, '');
+      try {
+        const r = await fetch(FORM, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: stop.signal });
+        if (!r.ok) throw r.status;
+        paper.innerHTML = `<div class="sent" role="status"><h2 tabindex="-1">${esc(F.done)}</h2><p>${esc(F.doneText)} <b>${esc(body.email)}</b></p><p class="cta"><a class="btn dark" href="${H.work}">${esc(F.again)}</a></p></div>`;
+        paper.scrollIntoView({ block: 'center' }); $('h2', paper).focus({ preventScroll: true });
+      } catch (err) { send.disabled = false; send.textContent = F.cta; tell(null, err === 429 ? F.busy : F.failed); } finally { clearTimeout(timer); }
+    });
+    VX.enquiry = () => setKind(location.hash === '#partnership' ? 1 : 0);
   }
 
   /* ---------- phone menu ---------- */
@@ -95,6 +101,6 @@
   sheet.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { setOpen(false); if (document.activeElement && document.activeElement.closest('.dd')) document.activeElement.blur(); } });
   addEventListener('resize', () => { if (open && innerWidth > 1020) setOpen(false); });
-  render();
+  render(); if (VX.enquiry) VX.enquiry();
   if (location.hash && document.getElementById(location.hash.slice(1))) requestAnimationFrame(() => document.getElementById(location.hash.slice(1)).scrollIntoView());
 })();
